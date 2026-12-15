@@ -57,17 +57,31 @@ describe('App', () => {
     expect(link?.getAttribute('href')).toBe('/publish-statuses');
   });
 
+  it('should show the Partner entry under the Course menu group', () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const groups = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.nav-group'));
+
+    const course = groups.find((g) => g.querySelector('.nav-group-header')?.textContent?.includes('課程管理 Course'));
+    const link = Array.from(course?.querySelectorAll<HTMLAnchorElement>('a.nav-item') ?? []).find((a) =>
+      a.textContent?.includes('合作廠商 Partner'),
+    );
+    expect(link?.getAttribute('href')).toBe('/partners');
+  });
+
   it('should collapse and expand a menu group', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
 
-    (compiled.querySelector('.nav-group-header') as HTMLButtonElement).click();
-    fixture.detectChanges();
-    expect(compiled.querySelector('a.nav-item')).toBeNull();
+    const group = compiled.querySelector('.nav-group') as HTMLElement;
 
-    (compiled.querySelector('.nav-group-header') as HTMLButtonElement).click();
+    (group.querySelector('.nav-group-header') as HTMLButtonElement).click();
     fixture.detectChanges();
-    expect(compiled.querySelector('a.nav-item')).not.toBeNull();
+    expect(group.querySelector('a.nav-item')).toBeNull();
+
+    (group.querySelector('.nav-group-header') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(group.querySelector('a.nav-item')).not.toBeNull();
   });
 });

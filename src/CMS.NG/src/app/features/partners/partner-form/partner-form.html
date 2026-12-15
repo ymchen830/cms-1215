@@ -1,0 +1,93 @@
+<form [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <div class="page-header">
+    <h1>{{ isEdit ? '編輯合作廠商' : '新增合作廠商' }}</h1>
+    <div class="actions">
+      <p-button
+        class="cancel-btn"
+        type="button"
+        icon="pi pi-times"
+        label="取消"
+        severity="secondary"
+        (onClick)="cancel()"
+      />
+      @if (!notFound()) {
+        <p-button
+          class="save-btn"
+          type="submit"
+          icon="pi pi-check"
+          label="儲存"
+          [loading]="saving()"
+          [disabled]="loading()"
+        />
+      }
+    </div>
+  </div>
+
+  @if (notFound()) {
+    <div class="card not-found">找不到此合作廠商</div>
+  } @else {
+    <div class="card">
+      <h2>合作廠商資料</h2>
+
+      <div class="form-field">
+        <label for="name">廠商名稱 <span class="required">*</span></label>
+        <input pInputText id="name" formControlName="name" maxlength="50" />
+        @if (showError('name', 'required')) {
+          <small class="error">廠商名稱為必填</small>
+        }
+        @if (showError('name', 'maxlength')) {
+          <small class="error">廠商名稱不可超過 50 字</small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="appKey">應用代碼 <span class="required">*</span></label>
+        <input pInputText id="appKey" formControlName="appKey" maxlength="10" />
+        @if (showError('appKey', 'required')) {
+          <small class="error">應用代碼為必填</small>
+        }
+        @if (showError('appKey', 'maxlength')) {
+          <small class="error">應用代碼不可超過 10 字</small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="nameOnPartnerMenu">選單顯示名稱 <span class="required">*</span></label>
+        <input pInputText id="nameOnPartnerMenu" formControlName="nameOnPartnerMenu" maxlength="200" />
+        @if (showError('nameOnPartnerMenu', 'required')) {
+          <small class="error">選單顯示名稱為必填</small>
+        }
+        @if (showError('nameOnPartnerMenu', 'maxlength')) {
+          <small class="error">選單顯示名稱不可超過 200 字</small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="nameOnCourseDetailPage">課程頁顯示名稱 <span class="required">*</span></label>
+        <input pInputText id="nameOnCourseDetailPage" formControlName="nameOnCourseDetailPage" maxlength="50" />
+        @if (showError('nameOnCourseDetailPage', 'required')) {
+          <small class="error">課程頁顯示名稱為必填</small>
+        }
+        @if (showError('nameOnCourseDetailPage', 'maxlength')) {
+          <small class="error">課程頁顯示名稱不可超過 50 字</small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="displayOrder">顯示順序 <span class="required">*</span></label>
+        <p-inputnumber inputId="displayOrder" formControlName="displayOrder" [useGrouping]="false" />
+        @if (showError('displayOrder', 'required')) {
+          <small class="error">顯示順序為必填</small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="imageFilename">圖片檔名</label>
+        <input pInputText id="imageFilename" formControlName="imageFilename" maxlength="50" />
+        @if (showError('imageFilename', 'maxlength')) {
+          <small class="error">圖片檔名不可超過 50 字</small>
+        }
+      </div>
+    </div>
+  }
+</form>

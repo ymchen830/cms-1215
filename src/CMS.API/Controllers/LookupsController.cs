@@ -10,7 +10,8 @@ namespace CMS.API.Controllers;
 [Produces("application/json")]
 public class LookupsController(
     IAppRoleRepository appRoleRepository,
-    IPublishStatusRepository publishStatusRepository) : ControllerBase
+    IPublishStatusRepository publishStatusRepository,
+    IPartnerRepository partnerRepository) : ControllerBase
 {
     [HttpGet("appRoles")]
     public async Task<ActionResult<IEnumerable<AppRoleLookup>>> GetAppRoles() =>
@@ -19,4 +20,8 @@ public class LookupsController(
     [HttpGet("publishStatuses")]
     public async Task<ActionResult<IEnumerable<PublishStatusLookup>>> GetPublishStatuses() =>
         Ok(await publishStatusRepository.GetLookupAsync());
+
+    [HttpGet("partners")]
+    public async Task<ActionResult<IEnumerable<PartnerLookup>>> GetPartners() =>
+        Ok(await partnerRepository.GetLookupAsync());
 }

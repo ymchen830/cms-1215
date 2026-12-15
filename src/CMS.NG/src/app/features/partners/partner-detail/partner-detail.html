@@ -1,0 +1,50 @@
+<div class="page-header">
+  <h1>檢視合作廠商</h1>
+  <div class="actions">
+    <p-button class="back-btn" icon="pi pi-arrow-left" label="返回" severity="secondary" (onClick)="back()" />
+    @if (partner()) {
+      <p-button class="edit-btn" icon="pi pi-pencil" label="編輯" (onClick)="edit()" />
+    }
+  </div>
+</div>
+
+@if (loading()) {
+  <div class="card state">載入中…</div>
+} @else if (notFound()) {
+  <div class="card state not-found">找不到此合作廠商</div>
+} @else if (partner(); as p) {
+  <div class="card">
+    <h2>合作廠商資料</h2>
+    <dl class="detail">
+      <dt>主代碼</dt>
+      <dd data-field="pkid">{{ p.pkid }}</dd>
+
+      <dt>廠商名稱</dt>
+      <dd data-field="name">{{ p.name }}</dd>
+
+      <dt>應用代碼</dt>
+      <dd data-field="appKey">{{ p.appKey }}</dd>
+
+      <dt>選單顯示名稱</dt>
+      <dd data-field="nameOnPartnerMenu">{{ p.nameOnPartnerMenu }}</dd>
+
+      <dt>課程頁顯示名稱</dt>
+      <dd data-field="nameOnCourseDetailPage">{{ p.nameOnCourseDetailPage }}</dd>
+
+      <dt>顯示順序</dt>
+      <dd data-field="displayOrder">{{ p.displayOrder }}</dd>
+
+      <dt>圖片檔名</dt>
+      <dd data-field="imageFilename">{{ p.imageFilename ?? '—' }}</dd>
+
+      <dt>課程數</dt>
+      <dd data-field="courseCount">{{ p.courseCount }}</dd>
+
+      <dt>認證數</dt>
+      <dd data-field="certificationCount">{{ p.certificationCount }}</dd>
+
+      <dt>課程群組數</dt>
+      <dd data-field="partnerCourseGroupCount">{{ p.partnerCourseGroupCount }}</dd>
+    </dl>
+  </div>
+}
