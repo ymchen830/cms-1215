@@ -1,0 +1,41 @@
+<div class="page-header">
+  <h1>檢視發布狀態</h1>
+  <div class="actions">
+    <p-button class="back-btn" icon="pi pi-arrow-left" label="返回" severity="secondary" (onClick)="back()" />
+    @if (status()) {
+      <p-button class="edit-btn" icon="pi pi-pencil" label="編輯" (onClick)="edit()" />
+    }
+  </div>
+</div>
+
+@if (loading()) {
+  <div class="card state">載入中…</div>
+} @else if (notFound()) {
+  <div class="card state not-found">找不到此發布狀態</div>
+} @else if (status(); as s) {
+  <div class="card">
+    <h2>發布狀態資料</h2>
+    <dl class="detail">
+      <dt>主代碼</dt>
+      <dd data-field="pkid">{{ s.pkid }}</dd>
+
+      <dt>狀態名稱</dt>
+      <dd data-field="description">{{ s.description }}</dd>
+
+      <dt>草稿</dt>
+      <dd data-field="isDraft">{{ s.isDraft ? '是' : '否' }}</dd>
+
+      <dt>已發布</dt>
+      <dd data-field="isPublished">{{ s.isPublished ? '是' : '否' }}</dd>
+
+      <dt>已停用</dt>
+      <dd data-field="isDiscontinued">{{ s.isDiscontinued ? '是' : '否' }}</dd>
+
+      <dt>課程數</dt>
+      <dd data-field="courseCount">{{ s.courseCount }}</dd>
+
+      <dt>促銷活動數</dt>
+      <dd data-field="promotion2Count">{{ s.promotion2Count }}</dd>
+    </dl>
+  </div>
+}

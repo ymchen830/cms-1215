@@ -46,6 +46,17 @@ describe('App', () => {
     expect(link?.getAttribute('href')).toBe('/app-users');
   });
 
+  it('should show the PublishStatus entry under the Admin menu group', () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const links = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLAnchorElement>('a.nav-item'),
+    );
+
+    const link = links.find((a) => a.textContent?.includes('發布狀態 PublishStatus'));
+    expect(link?.getAttribute('href')).toBe('/publish-statuses');
+  });
+
   it('should collapse and expand a menu group', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();

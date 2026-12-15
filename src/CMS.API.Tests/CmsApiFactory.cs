@@ -19,6 +19,9 @@ public class CmsApiFactory : WebApplicationFactory<Program>
 
             services.RemoveAll<IAppUserRepository>();
             services.AddSingleton<IAppUserRepository, FakeAppUserRepository>();
+
+            services.RemoveAll<IPublishStatusRepository>();
+            services.AddSingleton<IPublishStatusRepository, FakePublishStatusRepository>();
         });
     }
 }
