@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Router, provideRouter } from '@angular/router';
-import { MessageService } from 'primeng/api';
+import { Confirmation, ConfirmationService, MessageService } from 'primeng/api';
 import { of, throwError } from 'rxjs';
 import { AppRoleService } from '../../app-roles/app-role.service';
 import { AppUser } from '../app-user.model';
@@ -52,9 +52,14 @@ describe('AppUserList', () => {
       Array.from(tr.querySelectorAll('td')).map((td) => td.textContent?.trim()),
     );
 
+  const spyConfirm = () => {
+    const confirmation = fixture.debugElement.injector.get(ConfirmationService);
+    return spyOn(confirmation, 'confirm').and.returnValue(confirmation);
+  };
+
   beforeEach(async () => {
     sessionStorage.clear();
-    service = jasmine.createSpyObj<AppUserService>('AppUserService', ['query']);
+    service = jasmine.createSpyObj<AppUserService>('AppUserService', ['query', 'delete']);
     service.query.and.returnValue(of(users));
     roleService = jasmine.createSpyObj<AppRoleService>('AppRoleService', ['getLookup']);
     roleService.getLookup.and.returnValue(
@@ -230,5 +235,52 @@ describe('AppUserList', () => {
 
     (el.querySelector('tr.user-row .edit-btn button') as HTMLButtonElement).click();
     expect(router.navigate).toHaveBeenCalledWith(['/app-users', 'alice@example.com', 'edit']);
+  });
+
+  it('asks for confirmation with the user id and name before deleting', () => {
+    create();
+    const confirm = spyConfirm();
+
+    ((fixture.nativeElement as HTMLElement).querySelector('tr.user-row .delete-btn button') as HTMLButtonElement).click();
+
+    const options = confirm.calls.mostRecent().args[0] as Confirmation;
+    expect(options.message).toBe('確定要刪除使用者 <b>alice@example.com</b>「Alice Chen」？');
+    expect(service.delete).not.toHaveBeenCalled();
+  });
+
+  it('escapes HTML in the confirmation message', () => {
+    create();
+    const confirm = spyConfirm();
+
+    component.confirmDelete({ ...users[0], userName: '<img src=x>' });
+
+    expect((confirm.calls.mostRecent().args[0] as Confirmation).message).toContain('&lt;img src=x&gt;');
+  });
+
+  it('deletes on accept, reports success and reloads', () => {
+    create();
+    const confirm = spyConfirm();
+    service.delete.and.returnValue(of(undefined));
+    service.query.calls.reset();
+
+    component.confirmDelete(users[0]);
+    (confirm.calls.mostRecent().args[0] as Confirmation).accept!();
+
+    expect(service.delete).toHaveBeenCalledOnceWith('alice@example.com');
+    expect(messages.add).toHaveBeenCalledWith(jasmine.objectContaining({ severity: 'success' }));
+    expect(service.query).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports a failed delete', () => {
+    create();
+    const confirm = spyConfirm();
+    service.delete.and.returnValue(throwError(() => ({ status: 500 })));
+
+    component.confirmDelete(users[1]);
+    (confirm.calls.mostRecent().args[0] as Confirmation).accept!();
+
+    expect(messages.add).toHaveBeenCalledWith(
+      jasmine.objectContaining({ severity: 'error', detail: '無法刪除使用者' }),
+    );
   });
 });

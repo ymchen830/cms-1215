@@ -74,7 +74,6 @@ describe('AppUserService', () => {
       userId: 'dave',
       userName: 'Dave',
       isActive: true,
-      password: 'S3cret-pass',
       roleIds: ['User'],
     };
     service.create(request).subscribe();
@@ -90,7 +89,6 @@ describe('AppUserService', () => {
       userId: 'alice@example.com',
       userName: 'Alice C.',
       isActive: false,
-      password: null,
       roleIds: [],
     };
     service.update(request).subscribe();
@@ -98,6 +96,30 @@ describe('AppUserService', () => {
     const req = http.expectOne(baseUrl);
     expect(req.request.method).toBe('PUT');
     expect(req.request.body).toEqual(request);
+    expect(Object.keys(req.request.body)).not.toContain('password');
     req.flush(alice);
+  });
+
+  it('delete() DELETEs /appUsers/{id} with the string key URL-encoded', () => {
+    let done = false;
+    service.delete('alice@example.com').subscribe(() => (done = true));
+
+    const req = http.expectOne(`${baseUrl}/alice%40example.com`);
+    expect(req.request.method).toBe('DELETE');
+    req.flush(null);
+
+    expect(done).toBeTrue();
+  });
+
+  it('resetPassword() POSTs an empty body to /appUsers/{id}/reset-password', () => {
+    let result: AppUser | undefined;
+    service.resetPassword('alice@example.com').subscribe((user) => (result = user));
+
+    const req = http.expectOne(`${baseUrl}/alice%40example.com/reset-password`);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toBeNull();
+    req.flush(alice);
+
+    expect(result).toEqual(alice);
   });
 });

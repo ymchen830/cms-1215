@@ -68,7 +68,7 @@ public class FakeAppUserRepository : IAppUserRepository
         return Task.FromResult(user);
     }
 
-    public Task<bool> UpdateAsync(AppUserRequest request, string? passwordHash)
+    public Task<bool> UpdateAsync(AppUserRequest request)
     {
         var user = Find(request.UserId);
         if (user is null)
@@ -80,12 +80,19 @@ public class FakeAppUserRepository : IAppUserRepository
         user.IsActive = request.IsActive;
         user.Roles = ToRoles(request.RoleIds);
         user.RoleCount = user.Roles.Count;
-        if (passwordHash is not null)
+        return Task.FromResult(true);
+    }
+
+    public Task<bool> ResetPasswordAsync(string userId, string passwordHash)
+    {
+        var user = Find(userId);
+        if (user is null)
         {
-            PasswordHashes[user.UserId] = passwordHash;
-            user.PasswordUpdatedTime = DateTime.Now;
+            return Task.FromResult(false);
         }
 
+        PasswordHashes[user.UserId] = passwordHash;
+        user.PasswordUpdatedTime = DateTime.Now;
         return Task.FromResult(true);
     }
 

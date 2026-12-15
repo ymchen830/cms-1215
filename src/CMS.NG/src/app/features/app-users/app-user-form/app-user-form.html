@@ -52,49 +52,10 @@
         <label for="isActive">啟用</label>
         <p-toggleswitch inputId="isActive" formControlName="isActive" />
       </div>
-    </div>
 
-    <div class="card">
-      <h2>密碼</h2>
-
-      <div class="form-field">
-        <label for="password">
-          密碼
-          @if (!isEdit) {
-            <span class="required">*</span>
-          }
-        </label>
-        <input
-          pInputText
-          type="password"
-          id="password"
-          formControlName="password"
-          maxlength="100"
-          autocomplete="new-password"
-          [placeholder]="isEdit ? '留空表示不變更密碼' : '至少 ' + passwordMinLength + ' 個字元'"
-        />
-        @if (showError('password', 'required')) {
-          <small class="error">密碼為必填</small>
-        }
-        @if (showError('password', 'minlength')) {
-          <small class="error">密碼至少需 {{ passwordMinLength }} 個字元</small>
-        }
-      </div>
-
-      <div class="form-field">
-        <label for="confirmPassword">確認密碼</label>
-        <input
-          pInputText
-          type="password"
-          id="confirmPassword"
-          formControlName="confirmPassword"
-          maxlength="100"
-          autocomplete="new-password"
-        />
-        @if (showPasswordMismatch) {
-          <small class="error mismatch">兩次輸入的密碼不一致</small>
-        }
-      </div>
+      @if (!isEdit) {
+        <p class="default-password-hint"><i class="pi pi-info-circle"></i> 新使用者將使用系統預設密碼</p>
+      }
     </div>
 
     <div class="card">

@@ -13,13 +13,14 @@ export interface AppUser {
   roles: AppRoleLookup[];
 }
 
-/** Write DTO. `userId` is the primary key and identifies the row on update. */
+/**
+ * Write DTO. `userId` is the primary key and identifies the row on update.
+ * There is no password field: new users get the system default password, set by the API.
+ */
 export interface AppUserRequest {
   userId: string;
   userName: string;
   isActive: boolean;
-  /** Required on create; null on update keeps the current password. */
-  password: string | null;
   roleIds: string[];
 }
 

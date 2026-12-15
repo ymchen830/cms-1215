@@ -1,3 +1,5 @@
+<p-confirmdialog />
+
 <div class="page-header">
   <h1>使用者 AppUser <span class="subtitle">系統使用者</span></h1>
   <div class="actions">
@@ -75,6 +77,15 @@
             severity="info"
             ariaLabel="編輯"
             (onClick)="edit(user)"
+          />
+          <p-button
+            class="delete-btn"
+            icon="pi pi-trash"
+            [text]="true"
+            [rounded]="true"
+            severity="danger"
+            ariaLabel="刪除"
+            (onClick)="confirmDelete(user)"
           />
         </td>
       </tr>

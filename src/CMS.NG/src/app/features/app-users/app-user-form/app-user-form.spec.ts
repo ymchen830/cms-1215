@@ -83,8 +83,6 @@ describe('AppUserForm', () => {
         userId: '',
         userName: '',
         isActive: true,
-        password: '',
-        confirmPassword: '',
         roleIds: [],
       });
       expect(component.form.controls.userId.enabled).toBeTrue();
@@ -94,42 +92,25 @@ describe('AppUserForm', () => {
       ]);
     });
 
-    it('does not submit an empty form and shows required errors, including the password', () => {
+    it('does not submit an empty form and shows required errors', () => {
       submit();
 
       expect(service.create).not.toHaveBeenCalled();
-      expect(errors()).toEqual(['使用者帳號為必填', '使用者名稱為必填', '密碼為必填']);
+      expect(errors()).toEqual(['使用者帳號為必填', '使用者名稱為必填']);
     });
 
-    it('rejects a password shorter than the minimum', () => {
-      component.form.patchValue({ userId: 'dave', userName: 'Dave', password: 'short', confirmPassword: 'short' });
-      submit();
-
-      expect(service.create).not.toHaveBeenCalled();
-      expect(errors()).toEqual(['密碼至少需 8 個字元']);
+    it('has no password field and says the default password will be used', () => {
+      expect(el().querySelector('input[type="password"]')).toBeNull();
+      expect(Object.keys(component.form.controls)).toEqual(['userId', 'userName', 'isActive', 'roleIds']);
+      expect(el().querySelector('.default-password-hint')?.textContent).toContain('新使用者將使用系統預設密碼');
     });
 
-    it('rejects mismatching passwords', () => {
-      component.form.patchValue({
-        userId: 'dave',
-        userName: 'Dave',
-        password: 'S3cret-pass',
-        confirmPassword: 'S3cret-pasz',
-      });
-      submit();
-
-      expect(service.create).not.toHaveBeenCalled();
-      expect(errors()).toEqual(['兩次輸入的密碼不一致']);
-    });
-
-    it('creates the user with trimmed names, the password as typed and the chosen roles', () => {
+    it('creates the user with trimmed names and the chosen roles, sending no password', () => {
       service.create.and.returnValue(of({ ...alice, userId: 'dave@example.com' }));
       component.form.setValue({
         userId: ' dave@example.com ',
         userName: ' Dave Wu ',
         isActive: true,
-        password: ' S3cret pass ',
-        confirmPassword: ' S3cret pass ',
         roleIds: ['Admin', 'User'],
       });
 
@@ -139,7 +120,6 @@ describe('AppUserForm', () => {
         userId: 'dave@example.com',
         userName: 'Dave Wu',
         isActive: true,
-        password: ' S3cret pass ',
         roleIds: ['Admin', 'User'],
       });
       expect(service.update).not.toHaveBeenCalled();
@@ -149,12 +129,7 @@ describe('AppUserForm', () => {
 
     it('flags a duplicate user id when the API answers 409', () => {
       service.create.and.returnValue(throwError(() => ({ status: 409 })));
-      component.form.patchValue({
-        userId: 'alice@example.com',
-        userName: 'Again',
-        password: 'S3cret-pass',
-        confirmPassword: 'S3cret-pass',
-      });
+      component.form.patchValue({ userId: 'alice@example.com', userName: 'Again' });
 
       submit();
 
@@ -175,7 +150,7 @@ describe('AppUserForm', () => {
   });
 
   describe('edit', () => {
-    it('loads the user, locks the user id and never pre-fills the password', async () => {
+    it('loads the user, locks the user id and shows no password field or hint', async () => {
       await create('alice@example.com');
 
       expect(component.isEdit).toBeTrue();
@@ -185,15 +160,14 @@ describe('AppUserForm', () => {
         userId: 'alice@example.com',
         userName: 'Alice Chen',
         isActive: false,
-        password: '',
-        confirmPassword: '',
         roleIds: ['Admin'],
       });
       expect((el().querySelector('#userId') as HTMLInputElement).disabled).toBeTrue();
-      expect((el().querySelector('#password') as HTMLInputElement).value).toBe('');
+      expect(el().querySelector('input[type="password"]')).toBeNull();
+      expect(el().querySelector('.default-password-hint')).toBeNull();
     });
 
-    it('saves without a password (null = keep current) and replaces the roles', async () => {
+    it('saves without any password field and replaces the roles', async () => {
       await create('alice@example.com');
       service.update.and.returnValue(of(alice));
       component.form.patchValue({ userName: 'Alice C.', isActive: true, roleIds: ['User'] });
@@ -204,31 +178,10 @@ describe('AppUserForm', () => {
         userId: 'alice@example.com',
         userName: 'Alice C.',
         isActive: true,
-        password: null,
         roleIds: ['User'],
       });
       expect(service.create).not.toHaveBeenCalled();
       expect(router.navigate).toHaveBeenCalledWith(['/app-users', 'alice@example.com']);
-    });
-
-    it('sends a new password when one is entered', async () => {
-      await create('alice@example.com');
-      service.update.and.returnValue(of(alice));
-      component.form.patchValue({ password: 'N3w-password', confirmPassword: 'N3w-password' });
-
-      submit();
-
-      expect(service.update).toHaveBeenCalledOnceWith(jasmine.objectContaining({ password: 'N3w-password' }));
-    });
-
-    it('still validates a new password on edit', async () => {
-      await create('alice@example.com');
-      component.form.patchValue({ password: 'N3w-password', confirmPassword: '' });
-
-      submit();
-
-      expect(service.update).not.toHaveBeenCalled();
-      expect(errors()).toEqual(['兩次輸入的密碼不一致']);
     });
 
     it('reports a failed update and stays on the page', async () => {

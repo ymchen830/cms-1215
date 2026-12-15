@@ -26,7 +26,11 @@ public sealed class AppUsersEndpointTests : IDisposable
     private FakeAppUserRepository Repository =>
         (FakeAppUserRepository)_factory.Services.GetRequiredService<IAppUserRepository>();
 
-    private IPasswordHasher Hasher => _factory.Services.GetRequiredService<IPasswordHasher>();
+    private FakeSysConfigRepository SysConfig =>
+        (FakeSysConfigRepository)_factory.Services.GetRequiredService<ISysConfigRepository>();
+
+    private static readonly string DefaultPasswordHash =
+        DefaultPasswordProvider.Sha256Hex(FakeSysConfigRepository.DefaultPassword);
 
     public void Dispose()
     {
@@ -143,14 +147,13 @@ public sealed class AppUsersEndpointTests : IDisposable
     // ---------- Add ----------
 
     [Fact]
-    public async Task Create_ValidRequest_Returns201_PersistsRoles_AndHashesPassword()
+    public async Task Create_ValidRequest_Returns201_PersistsRoles_AndStoresDefaultPasswordHash()
     {
         var request = new AppUserRequest
         {
             UserId = "dave@example.com",
             UserName = "Dave Wu",
             IsActive = true,
-            Password = "S3cret-pass",
             RoleIds = ["editor", "User", "USER"],
         };
 
@@ -160,8 +163,9 @@ public sealed class AppUsersEndpointTests : IDisposable
         Assert.EndsWith("/api/appUsers/dave@example.com", Uri.UnescapeDataString(response.Headers.Location!.AbsolutePath), StringComparison.OrdinalIgnoreCase);
 
         var body = await response.Content.ReadAsStringAsync();
-        Assert.DoesNotContain("S3cret-pass", body);
-        Assert.DoesNotContain("password\":\"", body, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("passwordHash", body, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(DefaultPasswordHash, body, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(FakeSysConfigRepository.DefaultPassword, body);
 
         var fetched = await _client.GetFromJsonAsync<AppUser>("/api/appUsers/dave@example.com");
         Assert.Equal("Dave Wu", fetched!.UserName);
@@ -169,16 +173,44 @@ public sealed class AppUsersEndpointTests : IDisposable
         Assert.Equal(["Editor", "User"], fetched.Roles.Select(r => r.RoleId));
         Assert.NotNull(fetched.PasswordUpdatedTime);
 
+        // SHA-256 (upper-case hex) of SysConfig appConfig.defaultPassword
         var storedHash = Repository.PasswordHashes["dave@example.com"];
-        Assert.NotEqual("S3cret-pass", storedHash);
-        Assert.True(Hasher.Verify(storedHash, "S3cret-pass"));
-        Assert.False(Hasher.Verify(storedHash, "wrong-password"));
+        Assert.Equal(DefaultPasswordHash, storedHash);
+        Assert.Matches("^[0-9A-F]{64}$", storedHash);
+    }
+
+    [Fact]
+    public async Task Create_IgnoresAnyPasswordSentByTheClient()
+    {
+        var request = new { userId = "mallory", userName = "Mallory", password = "chosen-by-client", passwordHash = "FORGED" };
+
+        var response = await _client.PostAsJsonAsync("/api/appUsers", request);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        Assert.Equal(DefaultPasswordHash, Repository.PasswordHashes["mallory"]);
+    }
+
+    [Theory]
+    [InlineData(null)]                          // no appConfig row
+    [InlineData("not json")]
+    [InlineData("""{"siteName":"CMS"}""")]      // no defaultPassword
+    [InlineData("""{"defaultPassword":""}""")]
+    public async Task Create_DefaultPasswordNotConfigured_Returns500AndCreatesNothing(string? appConfig)
+    {
+        SetAppConfig(appConfig);
+        var request = new AppUserRequest { UserId = "gina", UserName = "Gina" };
+
+        var response = await _client.PostAsJsonAsync("/api/appUsers", request);
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync("/api/appUsers/gina")).StatusCode);
+        Assert.False(Repository.PasswordHashes.ContainsKey("gina"));
     }
 
     [Fact]
     public async Task Create_WithoutRoles_IsAllowed()
     {
-        var request = new AppUserRequest { UserId = "erin", UserName = "Erin", Password = "S3cret-pass" };
+        var request = new AppUserRequest { UserId = "erin", UserName = "Erin" };
 
         var response = await _client.PostAsJsonAsync("/api/appUsers", request);
 
@@ -190,7 +222,7 @@ public sealed class AppUsersEndpointTests : IDisposable
     [Fact]
     public async Task Create_DuplicateUserId_Returns409()
     {
-        var request = new AppUserRequest { UserId = Alice, UserName = "Another Alice", Password = "S3cret-pass" };
+        var request = new AppUserRequest { UserId = Alice, UserName = "Another Alice" };
 
         var response = await _client.PostAsJsonAsync("/api/appUsers", request);
 
@@ -199,14 +231,11 @@ public sealed class AppUsersEndpointTests : IDisposable
     }
 
     [Theory]
-    [InlineData("", "Name", "S3cret-pass")]   // missing UserId
-    [InlineData("id", "", "S3cret-pass")]     // missing UserName
-    [InlineData("id", "Name", null)]          // password required on create
-    [InlineData("id", "Name", "")]            // password required on create
-    [InlineData("id", "Name", "short")]       // password too short
-    public async Task Create_InvalidRequest_Returns400(string userId, string userName, string? password)
+    [InlineData("", "Name")]   // missing UserId
+    [InlineData("id", "")]     // missing UserName
+    public async Task Create_InvalidRequest_Returns400(string userId, string userName)
     {
-        var request = new AppUserRequest { UserId = userId, UserName = userName, Password = password };
+        var request = new AppUserRequest { UserId = userId, UserName = userName };
 
         var response = await _client.PostAsJsonAsync("/api/appUsers", request);
 
@@ -216,7 +245,7 @@ public sealed class AppUsersEndpointTests : IDisposable
     [Fact]
     public async Task Create_UnknownRole_Returns400AndCreatesNothing()
     {
-        var request = new AppUserRequest { UserId = "frank", UserName = "Frank", Password = "S3cret-pass", RoleIds = ["Admin", "Ghost"] };
+        var request = new AppUserRequest { UserId = "frank", UserName = "Frank", RoleIds = ["Admin", "Ghost"] };
 
         var response = await _client.PostAsJsonAsync("/api/appUsers", request);
 
@@ -228,9 +257,9 @@ public sealed class AppUsersEndpointTests : IDisposable
     // ---------- Edit ----------
 
     [Fact]
-    public async Task Update_WithoutPassword_UpdatesFieldsAndRoles_KeepsPassword()
+    public async Task Update_UpdatesFieldsAndRoles_KeepsPassword()
     {
-        var request = new AppUserRequest { UserId = Bob, UserName = "Robert Lin", IsActive = false, Password = null, RoleIds = ["Admin", "Editor"] };
+        var request = new AppUserRequest { UserId = Bob, UserName = "Robert Lin", IsActive = false, RoleIds = ["Admin", "Editor"] };
 
         var response = await _client.PutAsJsonAsync("/api/appUsers", request);
 
@@ -248,16 +277,17 @@ public sealed class AppUsersEndpointTests : IDisposable
     }
 
     [Fact]
-    public async Task Update_WithPassword_ChangesHashAndTimestamp()
+    public async Task Update_IgnoresAnyPasswordSentByTheClient_AndNeedsNoDefaultPassword()
     {
-        var request = new AppUserRequest { UserId = Bob, UserName = "Bob Lin", IsActive = true, Password = "N3w-password", RoleIds = ["User"] };
+        SetAppConfig(null);
+        var request = new { userId = Bob, userName = "Bob Lin", isActive = true, password = "N3w-password", passwordHash = "FORGED", roleIds = new[] { "User" } };
 
         var response = await _client.PutAsJsonAsync("/api/appUsers", request);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var updated = await response.Content.ReadFromJsonAsync<AppUser>();
-        Assert.NotNull(updated!.PasswordUpdatedTime);
-        Assert.True(Hasher.Verify(Repository.PasswordHashes[Bob], "N3w-password"));
+        Assert.Null(updated!.PasswordUpdatedTime);
+        Assert.Equal("seed-hash-bob", Repository.PasswordHashes[Bob]);
     }
 
     [Fact]
@@ -282,12 +312,11 @@ public sealed class AppUsersEndpointTests : IDisposable
     }
 
     [Theory]
-    [InlineData("", null, null)]          // missing UserName
-    [InlineData("Bob", "short", null)]    // password too short
-    [InlineData("Bob", null, "Ghost")]    // unknown role
-    public async Task Update_InvalidRequest_Returns400AndChangesNothing(string userName, string? password, string? roleId)
+    [InlineData("", null)]         // missing UserName
+    [InlineData("Bob", "Ghost")]   // unknown role
+    public async Task Update_InvalidRequest_Returns400AndChangesNothing(string userName, string? roleId)
     {
-        var request = new AppUserRequest { UserId = Bob, UserName = userName, Password = password, RoleIds = roleId is null ? [] : [roleId] };
+        var request = new AppUserRequest { UserId = Bob, UserName = userName, RoleIds = roleId is null ? [] : [roleId] };
 
         var response = await _client.PutAsJsonAsync("/api/appUsers", request);
 
@@ -295,6 +324,45 @@ public sealed class AppUsersEndpointTests : IDisposable
         var bob = await _client.GetFromJsonAsync<AppUser>($"/api/appUsers/{Bob}");
         Assert.Equal("Bob Lin", bob!.UserName);
         Assert.Equal(["User"], bob.Roles.Select(r => r.RoleId));
+        Assert.Equal("seed-hash-bob", Repository.PasswordHashes[Bob]);
+    }
+
+    // ---------- Reset password ----------
+
+    [Fact]
+    public async Task ResetPassword_ExistingUser_Returns200_SetsDefaultHashAndTimestamp_ChangesNothingElse()
+    {
+        var response = await _client.PostAsync($"/api/appUsers/{Bob}/reset-password", null);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("passwordHash", body, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(DefaultPasswordHash, body, StringComparison.OrdinalIgnoreCase);
+
+        var bob = await _client.GetFromJsonAsync<AppUser>($"/api/appUsers/{Bob}");
+        Assert.NotNull(bob!.PasswordUpdatedTime);
+        Assert.Equal("Bob Lin", bob.UserName);
+        Assert.Equal(["User"], bob.Roles.Select(r => r.RoleId));
+        Assert.Equal(DefaultPasswordHash, Repository.PasswordHashes[Bob]);
+        Assert.Equal("seed-hash-alice", Repository.PasswordHashes[Alice]);
+    }
+
+    [Fact]
+    public async Task ResetPassword_UnknownUser_Returns404()
+    {
+        var response = await _client.PostAsync("/api/appUsers/nobody/reset-password", null);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task ResetPassword_DefaultPasswordNotConfigured_Returns500AndKeepsPassword()
+    {
+        SetAppConfig("""{"siteName":"CMS"}""");
+
+        var response = await _client.PostAsync($"/api/appUsers/{Bob}/reset-password", null);
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
         Assert.Equal("seed-hash-bob", Repository.PasswordHashes[Bob]);
     }
 
@@ -329,6 +397,18 @@ public sealed class AppUsersEndpointTests : IDisposable
         Assert.Equal(["Admin", "Editor", "User"], roles.Select(r => r.RoleId));
         Assert.Equal("Content Editor", roles[1].RoleName);
         Assert.DoesNotContain("permissionLevel", json);
+    }
+
+    private void SetAppConfig(string? value)
+    {
+        if (value is null)
+        {
+            SysConfig.Values.Remove("appConfig");
+        }
+        else
+        {
+            SysConfig.Values["appConfig"] = value;
+        }
     }
 
     private async Task<List<AppUser>> PostQueryAsync(AppUserQuery query)

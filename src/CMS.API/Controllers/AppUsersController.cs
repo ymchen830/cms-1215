@@ -11,7 +11,7 @@ namespace CMS.API.Controllers;
 public class AppUsersController(
     IAppUserRepository repository,
     IAppRoleRepository roleRepository,
-    IPasswordHasher passwordHasher) : ControllerBase
+    IDefaultPasswordProvider defaultPassword) : ControllerBase
 {
     /// <summary>All users.</summary>
     [HttpGet]
@@ -33,18 +33,14 @@ public class AppUsersController(
         return user is null ? NotFound() : Ok(user);
     }
 
-    /// <summary>Create a user. Password is required.</summary>
+    /// <summary>Create a user with the system default password (SysConfig appConfig.defaultPassword).</summary>
     [HttpPost]
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<AppUser>> Create([FromBody] AppUserRequest request)
     {
-        if (string.IsNullOrEmpty(request.Password))
-        {
-            ModelState.AddModelError(nameof(request.Password), "Password is required.");
-        }
-
         await NormalizeRoleIdsAsync(request);
         if (!ModelState.IsValid)
         {
@@ -56,11 +52,21 @@ public class AppUsersController(
             return Conflict(new { message = $"AppUser '{request.UserId}' already exists." });
         }
 
-        var created = await repository.CreateAsync(request, passwordHasher.Hash(request.Password!));
+        string passwordHash;
+        try
+        {
+            passwordHash = await defaultPassword.GetPasswordHashAsync();
+        }
+        catch (DefaultPasswordConfigurationException ex)
+        {
+            return DefaultPasswordProblem(ex);
+        }
+
+        var created = await repository.CreateAsync(request, passwordHash);
         return CreatedAtAction(nameof(GetById), new { id = created.UserId }, created);
     }
 
-    /// <summary>Update a user (UserId taken from the body). An empty password keeps the current one.</summary>
+    /// <summary>Update a user (UserId taken from the body). The password is never changed here.</summary>
     [HttpPut]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -73,13 +79,42 @@ public class AppUsersController(
             return ValidationProblem(ModelState);
         }
 
-        var passwordHash = string.IsNullOrEmpty(request.Password) ? null : passwordHasher.Hash(request.Password);
-        if (!await repository.UpdateAsync(request, passwordHash))
+        if (!await repository.UpdateAsync(request))
         {
             return NotFound();
         }
 
         return Ok(await repository.GetByIdAsync(request.UserId));
+    }
+
+    /// <summary>Reset the user's password to the system default. Takes no body and returns no password data.</summary>
+    [HttpPost("{id}/reset-password")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+    public async Task<ActionResult<AppUser>> ResetPassword(string id)
+    {
+        if (await repository.GetByIdAsync(id) is null)
+        {
+            return NotFound();
+        }
+
+        string passwordHash;
+        try
+        {
+            passwordHash = await defaultPassword.GetPasswordHashAsync();
+        }
+        catch (DefaultPasswordConfigurationException ex)
+        {
+            return DefaultPasswordProblem(ex);
+        }
+
+        if (!await repository.ResetPasswordAsync(id, passwordHash))
+        {
+            return NotFound();
+        }
+
+        return Ok(await repository.GetByIdAsync(id));
     }
 
     /// <summary>Delete a user together with its role assignment.</summary>
@@ -88,6 +123,12 @@ public class AppUsersController(
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(string id) =>
         await repository.DeleteAsync(id) ? NoContent() : NotFound();
+
+    private ObjectResult DefaultPasswordProblem(DefaultPasswordConfigurationException ex) =>
+        Problem(
+            title: "Default password is not configured.",
+            detail: ex.Message,
+            statusCode: StatusCodes.Status500InternalServerError);
 
     /// <summary>
     /// Rejects unknown role ids (model error) and rewrites the rest to their stored casing, without duplicates.

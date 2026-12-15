@@ -1,12 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
-import {
-  AbstractControl,
-  FormBuilder,
-  ReactiveFormsModule,
-  ValidationErrors,
-  Validators,
-} from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
@@ -17,15 +11,6 @@ import { forkJoin, of } from 'rxjs';
 import { AppRoleService } from '../../app-roles/app-role.service';
 import { AppUserRequest } from '../app-user.model';
 import { AppUserService } from '../app-user.service';
-
-export const PASSWORD_MIN_LENGTH = 8;
-
-/** Group validator: the two password fields must be identical. */
-function passwordsMatch(group: AbstractControl): ValidationErrors | null {
-  const password = group.get('password')?.value ?? '';
-  const confirm = group.get('confirmPassword')?.value ?? '';
-  return password === confirm ? null : { passwordMismatch: true };
-}
 
 @Component({
   selector: 'app-app-user-form',
@@ -47,21 +32,16 @@ export class AppUserForm implements OnInit {
   readonly saving = signal(false);
   /** Set when the page could not be loaded; the form is hidden and cannot be saved. */
   readonly loadError = signal<string | null>(null);
-  readonly passwordMinLength = PASSWORD_MIN_LENGTH;
 
   roleOptions: { pkid: string; label: string }[] = [];
 
-  readonly form = this.fb.nonNullable.group(
-    {
-      userId: ['', [Validators.required, Validators.maxLength(200)]],
-      userName: ['', [Validators.required, Validators.maxLength(200)]],
-      isActive: [true],
-      password: ['', [Validators.minLength(PASSWORD_MIN_LENGTH), Validators.maxLength(100)]],
-      confirmPassword: [''],
-      roleIds: [[] as string[]],
-    },
-    { validators: passwordsMatch },
-  );
+  // No password control: the API assigns the system default password on create.
+  readonly form = this.fb.nonNullable.group({
+    userId: ['', [Validators.required, Validators.maxLength(200)]],
+    userName: ['', [Validators.required, Validators.maxLength(200)]],
+    isActive: [true],
+    roleIds: [[] as string[]],
+  });
 
   get isEdit(): boolean {
     return this.editId !== null;
@@ -72,8 +52,6 @@ export class AppUserForm implements OnInit {
     if (this.isEdit) {
       // The primary key cannot be changed once the user exists.
       this.form.controls.userId.disable();
-    } else {
-      this.form.controls.password.addValidators(Validators.required);
     }
 
     this.loading.set(true);
@@ -100,14 +78,9 @@ export class AppUserForm implements OnInit {
     });
   }
 
-  showError(name: 'userId' | 'userName' | 'password', error: string): boolean {
+  showError(name: 'userId' | 'userName', error: string): boolean {
     const control = this.form.controls[name];
     return control.hasError(error) && (control.touched || control.dirty);
-  }
-
-  get showPasswordMismatch(): boolean {
-    const confirm = this.form.controls.confirmPassword;
-    return this.form.hasError('passwordMismatch') && (confirm.touched || confirm.dirty);
   }
 
   save(): void {
@@ -121,8 +94,6 @@ export class AppUserForm implements OnInit {
       userId: raw.userId.trim(),
       userName: raw.userName.trim(),
       isActive: raw.isActive,
-      // An empty password on edit means "keep the current one".
-      password: raw.password ? raw.password : null,
       roleIds: raw.roleIds,
     };
 
@@ -157,6 +128,8 @@ export class AppUserForm implements OnInit {
         return '找不到此使用者';
       case 400:
         return '輸入資料有誤';
+      case 500:
+        return this.isEdit ? '無法儲存使用者資料' : '無法儲存使用者資料，請確認系統預設密碼設定';
       default:
         return '無法儲存使用者資料';
     }

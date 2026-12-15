@@ -1,9 +1,11 @@
 import { DatePipe } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
+import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { DrawerModule } from 'primeng/drawer';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
@@ -33,11 +35,25 @@ interface PageState {
   rows: number;
 }
 
+const escapeHtml = (value: string): string =>
+  value.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
 const emptyFilters = (): AppUserQuery => ({ keyword: null, isActive: null, roleId: null });
 
 @Component({
   selector: 'app-app-user-list',
-  imports: [DatePipe, FormsModule, TableModule, ButtonModule, DrawerModule, InputTextModule, SelectModule, TagModule],
+  imports: [
+    DatePipe,
+    FormsModule,
+    TableModule,
+    ButtonModule,
+    DrawerModule,
+    InputTextModule,
+    SelectModule,
+    TagModule,
+    ConfirmDialogModule,
+  ],
+  providers: [ConfirmationService],
   templateUrl: './app-user-list.html',
   styleUrl: './app-user-list.scss',
 })
@@ -46,6 +62,7 @@ export class AppUserList implements OnInit {
   private readonly roleService = inject(AppRoleService);
   private readonly router = inject(Router);
   private readonly messages = inject(MessageService);
+  private readonly confirmation = inject(ConfirmationService);
 
   readonly users = signal<AppUserRow[]>([]);
   readonly loading = signal(false);
@@ -148,6 +165,35 @@ export class AppUserList implements OnInit {
 
   edit(user: AppUser): void {
     this.router.navigate(['/app-users', user.userId, 'edit']);
+  }
+
+  confirmDelete(user: AppUser): void {
+    this.confirmation.confirm({
+      header: '確認刪除',
+      icon: 'pi pi-exclamation-triangle',
+      message: `確定要刪除使用者 <b>${escapeHtml(user.userId)}</b>「${escapeHtml(user.userName)}」？`,
+      acceptLabel: '刪除',
+      rejectLabel: '取消',
+      acceptButtonProps: { severity: 'danger' },
+      rejectButtonProps: { severity: 'secondary', outlined: true },
+      accept: () => this.delete(user),
+    });
+  }
+
+  private delete(user: AppUser): void {
+    this.service.delete(user.userId).subscribe({
+      next: () => {
+        this.messages.add({ severity: 'success', summary: '刪除成功', detail: `使用者 ${user.userId} 已刪除` });
+        this.load();
+      },
+      error: (err: HttpErrorResponse) => {
+        const detail = err.status === 404 ? '找不到此使用者' : '無法刪除使用者';
+        this.messages.add({ severity: 'error', summary: '刪除失敗', detail });
+        if (err.status === 404) {
+          this.load();
+        }
+      },
+    });
   }
 
   private loadLookups(): void {

@@ -99,14 +99,13 @@ public class AppUserRepository(IDbConnectionFactory connectionFactory) : IAppUse
         return (await GetByIdAsync(connection, request.UserId))!;
     }
 
-    public async Task<bool> UpdateAsync(AppUserRequest request, string? passwordHash)
+    public async Task<bool> UpdateAsync(AppUserRequest request)
     {
+        // PasswordHash / PasswordUpdatedTime are only changed by ResetPasswordAsync.
         const string sql = """
             UPDATE dbo.AppUser
             SET UserName = @UserName,
-                IsActive = @IsActive,
-                PasswordHash = COALESCE(@PasswordHash, PasswordHash),
-                PasswordUpdatedTime = CASE WHEN @PasswordHash IS NULL THEN PasswordUpdatedTime ELSE GETDATE() END
+                IsActive = @IsActive
             WHERE UserId = @UserId;
             """;
 
@@ -116,7 +115,7 @@ public class AppUserRepository(IDbConnectionFactory connectionFactory) : IAppUse
 
         var affected = await connection.ExecuteAsync(
             sql,
-            new { request.UserId, request.UserName, request.IsActive, PasswordHash = passwordHash },
+            new { request.UserId, request.UserName, request.IsActive },
             transaction);
         if (affected == 0)
         {
@@ -131,6 +130,19 @@ public class AppUserRepository(IDbConnectionFactory connectionFactory) : IAppUse
 
         transaction.Commit();
         return true;
+    }
+
+    public async Task<bool> ResetPasswordAsync(string userId, string passwordHash)
+    {
+        const string sql = """
+            UPDATE dbo.AppUser
+            SET PasswordHash = @PasswordHash,
+                PasswordUpdatedTime = GETDATE()
+            WHERE UserId = @UserId;
+            """;
+
+        using var connection = connectionFactory.CreateConnection();
+        return await connection.ExecuteAsync(sql, new { UserId = userId, PasswordHash = passwordHash }) > 0;
     }
 
     public async Task<bool> DeleteAsync(string userId)

@@ -1,8 +1,19 @@
+<p-confirmdialog />
+
 <div class="page-header">
   <h1>檢視使用者</h1>
   <div class="actions">
     <p-button class="back-btn" icon="pi pi-arrow-left" label="返回" severity="secondary" (onClick)="back()" />
     @if (user()) {
+      <p-button
+        class="reset-password-btn"
+        icon="pi pi-key"
+        label="重設密碼"
+        severity="warn"
+        [outlined]="true"
+        [loading]="resetting()"
+        (onClick)="confirmResetPassword()"
+      />
       <p-button class="edit-btn" icon="pi pi-pencil" label="編輯" (onClick)="edit()" />
     }
   </div>

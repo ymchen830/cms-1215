@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { Confirmation, ConfirmationService, MessageService } from 'primeng/api';
 import { of, throwError } from 'rxjs';
 import { AppUser } from '../app-user.model';
 import { AppUserService } from '../app-user.service';
@@ -20,6 +22,7 @@ describe('AppUserDetail', () => {
   };
 
   let service: jasmine.SpyObj<AppUserService>;
+  let messages: jasmine.SpyObj<MessageService>;
   let fixture: ComponentFixture<AppUserDetail>;
   let router: Router;
 
@@ -31,15 +34,23 @@ describe('AppUserDetail', () => {
     fixture.detectChanges();
   };
 
+  const spyConfirm = () => {
+    const confirmation = fixture.debugElement.injector.get(ConfirmationService);
+    return spyOn(confirmation, 'confirm').and.returnValue(confirmation);
+  };
+
   beforeEach(async () => {
-    service = jasmine.createSpyObj<AppUserService>('AppUserService', ['getById']);
+    service = jasmine.createSpyObj<AppUserService>('AppUserService', ['getById', 'resetPassword']);
     service.getById.and.returnValue(of(alice));
+    messages = jasmine.createSpyObj<MessageService>('MessageService', ['add']);
 
     await TestBed.configureTestingModule({
       imports: [AppUserDetail],
       providers: [
         provideRouter([]),
+        provideNoopAnimations(),
         { provide: AppUserService, useValue: service },
+        { provide: MessageService, useValue: messages },
         {
           provide: ActivatedRoute,
           useValue: { snapshot: { paramMap: convertToParamMap({ id: 'alice@example.com' }) } },
@@ -87,6 +98,50 @@ describe('AppUserDetail', () => {
 
     expect(el().querySelector('.not-found')?.textContent).toContain('找不到此使用者');
     expect(el().querySelector('.edit-btn')).toBeNull();
+    expect(el().querySelector('.reset-password-btn')).toBeNull();
+  });
+
+  it('asks for confirmation before resetting the password', () => {
+    create();
+    const confirm = spyConfirm();
+
+    (el().querySelector('.reset-password-btn button') as HTMLButtonElement).click();
+
+    const options = confirm.calls.mostRecent().args[0] as Confirmation;
+    expect(options.message).toBe(
+      '確定要將使用者 <b>alice@example.com</b>「Alice Chen」的密碼重設為系統預設密碼？',
+    );
+    expect(service.resetPassword).not.toHaveBeenCalled();
+  });
+
+  it('resets to the default password on accept and shows the new timestamp', () => {
+    create();
+    const confirm = spyConfirm();
+    service.resetPassword.and.returnValue(of({ ...alice, passwordUpdatedTime: '2026-12-15T09:30:00' }));
+
+    fixture.componentInstance.confirmResetPassword();
+    (confirm.calls.mostRecent().args[0] as Confirmation).accept!();
+    fixture.detectChanges();
+
+    expect(service.resetPassword).toHaveBeenCalledOnceWith('alice@example.com');
+    expect(messages.add).toHaveBeenCalledWith(
+      jasmine.objectContaining({ severity: 'success', detail: '已重設為預設密碼' }),
+    );
+    expect(field('passwordUpdatedTime')).toBe('2026-12-15 09:30');
+    expect(fixture.componentInstance.resetting()).toBeFalse();
+  });
+
+  it('reports a failed password reset', () => {
+    create();
+    const confirm = spyConfirm();
+    service.resetPassword.and.returnValue(throwError(() => ({ status: 500 })));
+
+    fixture.componentInstance.confirmResetPassword();
+    (confirm.calls.mostRecent().args[0] as Confirmation).accept!();
+
+    expect(messages.add).toHaveBeenCalledWith(jasmine.objectContaining({ severity: 'error', detail: '無法重設密碼' }));
+    expect(field('passwordUpdatedTime')).toBe('2026-01-02 03:04');
+    expect(fixture.componentInstance.resetting()).toBeFalse();
   });
 
   it('navigates to the edit page', () => {

@@ -28,4 +28,13 @@ export class AppUserService {
   update(request: AppUserRequest): Observable<AppUser> {
     return this.http.put<AppUser>(this.baseUrl, request);
   }
+
+  delete(userId: string): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/${encodeURIComponent(userId)}`);
+  }
+
+  /** Resets the password to the system default. Nothing password-related is sent or returned. */
+  resetPassword(userId: string): Observable<AppUser> {
+    return this.http.post<AppUser>(`${this.baseUrl}/${encodeURIComponent(userId)}/reset-password`, null);
+  }
 }
