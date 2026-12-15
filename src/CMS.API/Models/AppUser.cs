@@ -7,6 +7,7 @@ public class AppUser
     public string UserId { get; set; } = string.Empty;
     public string UserName { get; set; } = string.Empty;
     public bool IsActive { get; set; }
+    /// <summary>Null until the password is changed for the first time (new users have the default password).</summary>
     public DateTime? PasswordUpdatedTime { get; set; }
 
     /// <summary>Number of roles assigned to this user (dbo.AppUserRole).</summary>

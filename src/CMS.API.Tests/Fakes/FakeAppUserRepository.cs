@@ -62,7 +62,7 @@ public class FakeAppUserRepository : IAppUserRepository
 
     public Task<AppUser> CreateAsync(AppUserRequest request, string passwordHash)
     {
-        var user = NewUser(_nextPkid++, request.UserId, request.UserName, request.IsActive, DateTime.Now, [.. request.RoleIds]);
+        var user = NewUser(_nextPkid++, request.UserId, request.UserName, request.IsActive, null, [.. request.RoleIds]);
         _users.Add(user);
         PasswordHashes[user.UserId] = passwordHash;
         return Task.FromResult(user);

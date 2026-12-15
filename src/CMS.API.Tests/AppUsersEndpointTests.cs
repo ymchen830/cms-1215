@@ -171,7 +171,8 @@ public sealed class AppUsersEndpointTests : IDisposable
         Assert.Equal("Dave Wu", fetched!.UserName);
         // role ids are de-duplicated and rewritten to their stored casing
         Assert.Equal(["Editor", "User"], fetched.Roles.Select(r => r.RoleId));
-        Assert.NotNull(fetched.PasswordUpdatedTime);
+        // a new user still has the default password, so there is no "password updated" time yet
+        Assert.Null(fetched.PasswordUpdatedTime);
 
         // SHA-256 (upper-case hex) of SysConfig appConfig.defaultPassword
         var storedHash = Repository.PasswordHashes["dave@example.com"];

@@ -6,7 +6,7 @@ export interface AppUser {
   userId: string;
   userName: string;
   isActive: boolean;
-  /** ISO date-time string, or null when the password was never set through the CMS. */
+  /** ISO date-time string, or null while the user still has the default password (shown as 尚未變更過密碼). */
   passwordUpdatedTime: string | null;
   roleCount: number;
   /** Roles assigned to the user (dbo.AppUserRole). */

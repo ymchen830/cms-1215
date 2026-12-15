@@ -79,9 +79,10 @@ public class AppUserRepository(IDbConnectionFactory connectionFactory) : IAppUse
 
     public async Task<AppUser> CreateAsync(AppUserRequest request, string passwordHash)
     {
+        // PasswordUpdatedTime stays NULL: the user still has the default password ("never changed").
         const string sql = """
             INSERT INTO dbo.AppUser (UserId, UserName, IsActive, PasswordHash, PasswordUpdatedTime)
-            VALUES (@UserId, @UserName, @IsActive, @PasswordHash, GETDATE());
+            VALUES (@UserId, @UserName, @IsActive, @PasswordHash, NULL);
             """;
 
         using var connection = connectionFactory.CreateConnection();

@@ -93,7 +93,7 @@ describe('AppUserList', () => {
     expect(service.query).toHaveBeenCalledOnceWith(emptyFilter);
     expect(rowTexts()).toEqual([
       ['1', 'alice@example.com', 'Alice Chen', '啟用', 'Administrator、User', '2026-01-02 03:04', ''],
-      ['2', 'bob@example.com', 'Bob Lin', '停用', '', '', ''],
+      ['2', 'bob@example.com', 'Bob Lin', '停用', '', '尚未變更過密碼', ''],
     ]);
   });
 

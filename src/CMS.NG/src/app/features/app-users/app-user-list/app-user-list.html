@@ -58,7 +58,9 @@
           <p-tag [value]="user.isActive ? '啟用' : '停用'" [severity]="user.isActive ? 'success' : 'secondary'" />
         </td>
         <td>{{ user.roleNames }}</td>
-        <td class="col-date">{{ user.passwordUpdatedTime | date: 'yyyy-MM-dd HH:mm' }}</td>
+        <td class="col-date">
+          {{ user.passwordUpdatedTime ? (user.passwordUpdatedTime | date: 'yyyy-MM-dd HH:mm') : '尚未變更過密碼' }}
+        </td>
         <td class="col-actions">
           <p-button
             class="view-btn"

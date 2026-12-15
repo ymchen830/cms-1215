@@ -33,7 +33,7 @@
 - UserName: 使用者名稱
 - IsActive: 啟用
 - PasswordHash: （不顯示）
-- PasswordUpdatedTime: 密碼更新時間
+- PasswordUpdatedTime: 密碼更新時間（NULL 時顯示「尚未變更過密碼」）
 - Roles (N-N): 角色
 - RoleCount (computed): 角色數
 
@@ -111,7 +111,7 @@ AppUser 未被其他表 FK 作為下拉來源，不需要新增 lookup。
 ### PasswordHash 規則
 
 - `PasswordHash` **不**出現於 `AppUser`（response）、`AppUserRequest`、任何 Angular model、任何 SELECT。
-- **CREATE**：`SELECT configValue FROM dbo.SysConfig WHERE configKey = 'appConfig'` → 解析 JSON → 取 `defaultPassword` → SHA-256 → 存入 `PasswordHash`；`PasswordUpdatedTime = GETDATE()`。
+- **CREATE**：`SELECT configValue FROM dbo.SysConfig WHERE configKey = 'appConfig'` → 解析 JSON → 取 `defaultPassword` → SHA-256 → 存入 `PasswordHash`；`PasswordUpdatedTime = NULL`（尚未變更過密碼）。
 - **UPDATE**：UPDATE SQL 不含 PasswordHash / PasswordUpdatedTime。
 - **RESET**：同 CREATE 的取值與雜湊流程，僅 `UPDATE ... SET PasswordHash, PasswordUpdatedTime`。
 - SysConfig 缺列、JSON 無法解析、或 `defaultPassword` 為空 → 回 **500**（ProblemDetails，訊息說明設定錯誤），不建立使用者。
@@ -152,7 +152,7 @@ public class AppUserQuery { public string? Keyword; public bool? IsActive; publi
 
 ### SQL — INSERT
 
-`INSERT INTO dbo.AppUser (UserId, UserName, IsActive, PasswordHash, PasswordUpdatedTime) VALUES (@UserId, @UserName, @IsActive, @PasswordHash, GETDATE())`，之後寫入 AppUserRole；整體包在 transaction。`@PasswordHash` 由 repository 呼叫端（controller/service）傳入，不來自 request。
+`INSERT INTO dbo.AppUser (UserId, UserName, IsActive, PasswordHash, PasswordUpdatedTime) VALUES (@UserId, @UserName, @IsActive, @PasswordHash, NULL)`，之後寫入 AppUserRole；整體包在 transaction。`@PasswordHash` 由 repository 呼叫端（controller/service）傳入，不來自 request。
 
 ### SQL — UPDATE
 

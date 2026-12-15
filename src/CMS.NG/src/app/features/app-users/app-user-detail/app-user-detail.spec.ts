@@ -88,7 +88,7 @@ describe('AppUserDetail', () => {
     create();
 
     expect(field('isActive')).toBe('停用');
-    expect(field('passwordUpdatedTime')).toBe('—');
+    expect(field('passwordUpdatedTime')).toBe('尚未變更過密碼');
     expect(field('roles')).toBe('尚未指派角色');
   });
 
