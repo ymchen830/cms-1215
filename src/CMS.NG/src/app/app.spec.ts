@@ -29,10 +29,23 @@ describe('App', () => {
     fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
 
-    expect(compiled.querySelector('.nav-group-header')?.textContent).toContain('系統管理 Admin');
-    const link = compiled.querySelector('a.nav-item') as HTMLAnchorElement;
+    const groups = Array.from(compiled.querySelectorAll<HTMLElement>('.nav-group'));
+    const admin = groups.find((g) => g.querySelector('.nav-group-header')?.textContent?.includes('系統管理 Admin'));
+    const link = admin?.querySelector('a.nav-item') as HTMLAnchorElement;
     expect(link.textContent).toContain('角色 AppRole');
     expect(link.getAttribute('href')).toBe('/app-roles');
+  });
+
+  it('should show the FeaturedPromoItem entry under the Home menu group', () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const groups = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('.nav-group'));
+
+    const home = groups.find((g) => g.querySelector('.nav-group-header')?.textContent?.includes('首頁 Home'));
+    const links = Array.from(home?.querySelectorAll<HTMLAnchorElement>('a.nav-item') ?? []);
+    expect(links.length).toBe(1);
+    expect(links[0].textContent).toContain('上稿作業 FeaturedPromoItem');
+    expect(links[0].getAttribute('href')).toBe('/featured-promo-items');
   });
 
   it('should show the AppUser entry under the Admin menu group', () => {

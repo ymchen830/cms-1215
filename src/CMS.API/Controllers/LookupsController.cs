@@ -12,8 +12,13 @@ public class LookupsController(
     IAppRoleRepository appRoleRepository,
     IPublishStatusRepository publishStatusRepository,
     IPartnerRepository partnerRepository,
-    ICourseGroupRepository courseGroupRepository) : ControllerBase
+    ICourseGroupRepository courseGroupRepository,
+    ITrainingCenterRepository trainingCenterRepository,
+    IPromotion2Repository promotion2Repository) : ControllerBase
 {
+    /// <summary>Most rows a keyword lookup returns.</summary>
+    private const int MaxSearchResults = 20;
+
     [HttpGet("appRoles")]
     public async Task<ActionResult<IEnumerable<AppRoleLookup>>> GetAppRoles() =>
         Ok(await appRoleRepository.GetLookupAsync());
@@ -29,4 +34,13 @@ public class LookupsController(
     [HttpGet("courseGroups")]
     public async Task<ActionResult<IEnumerable<CourseGroupLookup>>> GetCourseGroups() =>
         Ok(await courseGroupRepository.GetLookupAsync());
+
+    [HttpGet("trainingCenters")]
+    public async Task<ActionResult<IEnumerable<TrainingCenterLookup>>> GetTrainingCenters() =>
+        Ok(await trainingCenterRepository.GetLookupAsync());
+
+    /// <summary>Promotions whose PromoCode contains the keyword (exact match first), at most 20.</summary>
+    [HttpGet("promotion2s")]
+    public async Task<ActionResult<IEnumerable<Promotion2Lookup>>> GetPromotion2s([FromQuery] string? keyword) =>
+        Ok(await promotion2Repository.SearchLookupAsync(keyword, MaxSearchResults));
 }

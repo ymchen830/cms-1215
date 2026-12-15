@@ -1,0 +1,86 @@
+.schedule-card {
+  background: #fff;
+  border: 1px solid var(--app-card-border);
+  border-radius: 6px;
+  padding: 0 1rem 1rem;
+  overflow-x: auto;
+}
+
+.load-error,
+.empty {
+  padding: 2rem;
+  text-align: center;
+  color: var(--app-text-muted);
+}
+
+.week-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.75rem 0;
+}
+
+.week-label {
+  min-width: 9rem;
+  text-align: center;
+  font-weight: 600;
+}
+
+.loading-icon {
+  color: var(--app-text-muted);
+}
+
+.day {
+  min-width: 60rem;
+  margin-bottom: 0.75rem;
+}
+
+.day-header {
+  margin: 0 0 0.5rem;
+  padding: 0.4rem 0.75rem;
+  font-size: 1rem;
+  font-weight: 600;
+  background: var(--app-bg);
+  border: 1px solid var(--app-card-border);
+  border-radius: 4px;
+}
+
+.slot-row {
+  display: grid;
+  grid-template-columns: 1.5rem 17rem minmax(10rem, 2fr) minmax(10rem, 3fr) minmax(12rem, 5fr);
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.15rem 0.5rem;
+}
+
+.slot-row.editing {
+  display: flex;
+  align-items: flex-start;
+  padding: 0.5rem;
+}
+
+.slot-row.editing .slot-no {
+  width: 1.5rem;
+  padding-top: 1rem;
+}
+
+.slot-no {
+  font-weight: 600;
+}
+
+.slot-actions {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.cell {
+  min-height: 2rem;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--app-card-border);
+  border-radius: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -1,0 +1,66 @@
+<form class="slot-form" [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <div class="form-field">
+    <label for="promoCode">活動代碼 PromoCode <span class="required">*</span></label>
+    <p-autocomplete
+      inputId="promoCode"
+      formControlName="promotion"
+      optionLabel="promoCode"
+      appendTo="body"
+      placeholder="輸入活動代碼後由清單選取"
+      emptyMessage="查無符合的活動代碼"
+      [suggestions]="suggestions()"
+      [forceSelection]="true"
+      [minLength]="1"
+      [delay]="250"
+      [showEmptyMessage]="true"
+      (completeMethod)="search($event.query)"
+      (onSelect)="onPromotionSelect($event.value)"
+    >
+      <ng-template #item let-promotion>
+        <div class="promo-option">
+          <span class="promo-option-code">{{ promotion.promoCode }}</span>
+          <small>{{ promotion.topic }}</small>
+        </div>
+      </ng-template>
+    </p-autocomplete>
+    @if (showError('promotion', 'required')) {
+      <small class="error">活動代碼為必填，請由清單選取</small>
+    }
+  </div>
+
+  <div class="form-field">
+    <label for="topic">主題 Topic <span class="required">*</span></label>
+    <input pInputText id="topic" formControlName="topic" maxlength="100" />
+    @if (showError('topic', 'required')) {
+      <small class="error">主題為必填</small>
+    }
+    @if (showError('topic', 'maxlength')) {
+      <small class="error">主題不可超過 100 字</small>
+    }
+  </div>
+
+  <div class="form-field">
+    <label for="description">說明 Description <span class="required">*</span></label>
+    <input pInputText id="description" formControlName="description" maxlength="300" />
+    @if (showError('description', 'required')) {
+      <small class="error">說明為必填</small>
+    }
+    @if (showError('description', 'maxlength')) {
+      <small class="error">說明不可超過 300 字</small>
+    }
+  </div>
+
+  <div class="form-actions">
+    <p-button class="save-btn" type="submit" icon="pi pi-check" label="儲存" [loading]="saving()" />
+    <p-button
+      class="cancel-btn"
+      type="button"
+      icon="pi pi-times"
+      label="取消"
+      severity="secondary"
+      [outlined]="true"
+      [disabled]="saving()"
+      (onClick)="cancel()"
+    />
+  </div>
+</form>

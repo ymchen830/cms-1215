@@ -1,0 +1,168 @@
+using System.Data;
+using CMS.API.Infrastructure;
+using CMS.API.Models;
+using Dapper;
+
+namespace CMS.API.Repositories;
+
+public class FeaturedPromoItemRepository(IDbConnectionFactory connectionFactory) : IFeaturedPromoItemRepository
+{
+    // The two "Pkid" columns after the item columns are the multi-map split points (TrainingCenter, Promotion2).
+    private const string SelectSql = """
+        SELECT f.pkid AS Pkid,
+               f.ScheduleOn,
+               f.Slot,
+               f.Topic,
+               f.Description,
+               t.pkid AS Pkid,
+               t.Name,
+               p.pkid AS Pkid,
+               p.PromoCode,
+               p.Topic,
+               p.Description
+        FROM dbo.FeaturedPromoItem f
+        INNER JOIN dbo.TrainingCenter t ON t.pkid = f.TrainingCenter_pkid
+        INNER JOIN dbo.Promotion2 p ON p.pkid = f.Promotion_pkid
+        """;
+
+    private const string OrderBySql = " ORDER BY f.ScheduleOn ASC, f.TrainingCenter_pkid ASC, f.Slot ASC";
+
+    private const string SplitOn = "Pkid,Pkid";
+
+    public async Task<IEnumerable<FeaturedPromoItem>> GetAllAsync()
+    {
+        using var connection = connectionFactory.CreateConnection();
+        return await QueryItemsAsync(connection, SelectSql + OrderBySql, null);
+    }
+
+    public async Task<IEnumerable<FeaturedPromoItem>> QueryAsync(FeaturedPromoItemQuery query)
+    {
+        var conditions = new List<string>();
+        var parameters = new DynamicParameters();
+
+        if (query.TrainingCenterPkid.HasValue)
+        {
+            conditions.Add("f.TrainingCenter_pkid = @TrainingCenterPkid");
+            parameters.Add("TrainingCenterPkid", query.TrainingCenterPkid.Value);
+        }
+
+        if (query.GetWeekRange() is { } week)
+        {
+            conditions.Add("f.ScheduleOn BETWEEN @Monday AND @Sunday");
+            parameters.Add("Monday", week.Monday.ToDateTime(TimeOnly.MinValue), DbType.Date);
+            parameters.Add("Sunday", week.Sunday.ToDateTime(TimeOnly.MinValue), DbType.Date);
+        }
+
+        var where = conditions.Count > 0 ? " WHERE " + string.Join(" AND ", conditions) : string.Empty;
+
+        using var connection = connectionFactory.CreateConnection();
+        return await QueryItemsAsync(connection, SelectSql + where + OrderBySql, parameters);
+    }
+
+    public async Task<FeaturedPromoItem?> GetByIdAsync(int pkid)
+    {
+        using var connection = connectionFactory.CreateConnection();
+        return await GetByIdAsync(connection, pkid);
+    }
+
+    public async Task<FeaturedPromoItem?> GetBySlotAsync(DateOnly scheduleOn, short trainingCenterPkid, byte slot)
+    {
+        const string where = """
+             WHERE f.ScheduleOn = @ScheduleOn
+               AND f.TrainingCenter_pkid = @TrainingCenterPkid
+               AND f.Slot = @Slot
+            """;
+
+        var parameters = new DynamicParameters();
+        parameters.Add("ScheduleOn", scheduleOn.ToDateTime(TimeOnly.MinValue), DbType.Date);
+        parameters.Add("TrainingCenterPkid", trainingCenterPkid);
+        parameters.Add("Slot", slot);
+
+        using var connection = connectionFactory.CreateConnection();
+        return (await QueryItemsAsync(connection, SelectSql + where, parameters)).FirstOrDefault();
+    }
+
+    public async Task<FeaturedPromoItem> CreateAsync(FeaturedPromoItemRequest request)
+    {
+        const string sql = """
+            INSERT INTO dbo.FeaturedPromoItem (ScheduleOn, TrainingCenter_pkid, Slot, Promotion_pkid, Topic, Description)
+            VALUES (@ScheduleOn, @TrainingCenterPkid, @Slot, @PromotionPkid, @Topic, @Description);
+            SELECT CAST(SCOPE_IDENTITY() AS int);
+            """;
+
+        using var connection = connectionFactory.CreateConnection();
+        var pkid = await connection.ExecuteScalarAsync<int>(sql, Normalize(request));
+        return (await GetByIdAsync(connection, pkid))!;
+    }
+
+    public async Task<bool> UpdateAsync(FeaturedPromoItemRequest request)
+    {
+        const string sql = """
+            UPDATE dbo.FeaturedPromoItem
+            SET ScheduleOn = @ScheduleOn,
+                TrainingCenter_pkid = @TrainingCenterPkid,
+                Slot = @Slot,
+                Promotion_pkid = @PromotionPkid,
+                Topic = @Topic,
+                Description = @Description
+            WHERE pkid = @Pkid;
+            """;
+
+        using var connection = connectionFactory.CreateConnection();
+        return await connection.ExecuteAsync(sql, Normalize(request)) > 0;
+    }
+
+    public async Task<bool> MoveAsync(int pkid, byte newSlot)
+    {
+        // One statement updates both rows, so the unique (ScheduleOn, TrainingCenter_pkid, Slot) index,
+        // which is checked when the statement ends, never sees the two items in the same slot.
+        const string sql = """
+            UPDATE f
+            SET Slot = CASE WHEN f.pkid = @Pkid THEN @NewSlot ELSE m.Slot END
+            FROM dbo.FeaturedPromoItem f
+            INNER JOIN dbo.FeaturedPromoItem m ON m.pkid = @Pkid
+            WHERE f.pkid = @Pkid
+               OR (f.ScheduleOn = m.ScheduleOn
+                   AND f.TrainingCenter_pkid = m.TrainingCenter_pkid
+                   AND f.Slot = @NewSlot);
+            """;
+
+        using var connection = connectionFactory.CreateConnection();
+        return await connection.ExecuteAsync(sql, new { Pkid = pkid, NewSlot = newSlot }) > 0;
+    }
+
+    public async Task<bool> DeleteAsync(int pkid)
+    {
+        using var connection = connectionFactory.CreateConnection();
+        return await connection.ExecuteAsync(
+            "DELETE FROM dbo.FeaturedPromoItem WHERE pkid = @Pkid;", new { Pkid = pkid }) > 0;
+    }
+
+    private static async Task<IEnumerable<FeaturedPromoItem>> QueryItemsAsync(
+        IDbConnection connection, string sql, object? parameters) =>
+        await connection.QueryAsync<FeaturedPromoItem, TrainingCenterLookup, Promotion2Lookup, FeaturedPromoItem>(
+            sql,
+            (item, trainingCenter, promotion) =>
+            {
+                item.TrainingCenter = trainingCenter;
+                item.Promotion = promotion;
+                return item;
+            },
+            parameters,
+            splitOn: SplitOn);
+
+    private static async Task<FeaturedPromoItem?> GetByIdAsync(IDbConnection connection, int pkid) =>
+        (await QueryItemsAsync(connection, SelectSql + " WHERE f.pkid = @Pkid", new { Pkid = pkid }))
+        .FirstOrDefault();
+
+    private static object Normalize(FeaturedPromoItemRequest r) => new
+    {
+        r.Pkid,
+        r.ScheduleOn,
+        r.TrainingCenterPkid,
+        r.Slot,
+        r.PromotionPkid,
+        Topic = r.Topic.Trim(),
+        Description = r.Description.Trim(),
+    };
+}

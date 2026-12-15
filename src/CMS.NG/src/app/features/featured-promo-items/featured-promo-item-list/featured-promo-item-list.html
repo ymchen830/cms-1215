@@ -1,0 +1,123 @@
+<p-confirmdialog />
+
+<div class="page-header">
+  <h1>上稿作業 FeaturedPromoItem <span class="subtitle">首頁每週上稿排程</span></h1>
+</div>
+
+@if (loadError(); as error) {
+  <p class="load-error">{{ error }}</p>
+} @else {
+  <div class="schedule-card">
+    <p-tabs [value]="centerPkid() ?? undefined" (valueChange)="selectCenter($event)">
+      <p-tablist>
+        @for (center of centers(); track center.pkid) {
+          <p-tab [value]="center.pkid">{{ center.name }}</p-tab>
+        }
+      </p-tablist>
+    </p-tabs>
+
+    <div class="week-nav">
+      <p-button
+        class="prev-week-btn"
+        icon="pi pi-angle-double-left"
+        severity="secondary"
+        ariaLabel="上一週"
+        title="上一週"
+        [text]="true"
+        (onClick)="previousWeek()"
+      />
+      <span class="week-label">{{ weekLabel() }}</span>
+      <p-button
+        class="next-week-btn"
+        icon="pi pi-angle-double-right"
+        severity="secondary"
+        ariaLabel="下一週"
+        title="下一週"
+        [text]="true"
+        (onClick)="nextWeek()"
+      />
+      <p-button class="this-week-btn" label="本週" size="small" severity="secondary" [outlined]="true" (onClick)="thisWeek()" />
+      @if (loading()) {
+        <i class="pi pi-spin pi-spinner loading-icon" aria-label="載入中"></i>
+      }
+    </div>
+
+    @if (centers().length === 0 && !loading()) {
+      <p class="empty">尚無訓練中心資料</p>
+    } @else {
+      @for (day of days(); track day.date) {
+        <section class="day">
+          <h2 class="day-header">{{ day.label }}</h2>
+
+          @for (row of day.slots; track row.slot) {
+            @if (isEditing(day.date, row.slot)) {
+              <div class="slot-row editing">
+                <span class="slot-no">{{ row.slot }}</span>
+                <app-featured-promo-item-form
+                  [scheduleOn]="day.date"
+                  [trainingCenterPkid]="centerPkid()!"
+                  [slot]="row.slot"
+                  [item]="editing()!.item"
+                  [seed]="editing()!.seed"
+                  (saved)="onSaved()"
+                  (cancelled)="cancelEdit()"
+                />
+              </div>
+            } @else {
+              <div class="slot-row" [class.empty-slot]="!row.item">
+                <span class="slot-no">{{ row.slot }}</span>
+                <span class="slot-actions">
+                  @if (row.item; as item) {
+                    <p-button
+                      class="move-down-btn"
+                      icon="pi pi-plus"
+                      size="small"
+                      ariaLabel="下移一個版位"
+                      title="下移一個版位"
+                      [text]="true"
+                      [disabled]="item.slot >= maxSlot"
+                      (onClick)="moveDown(item)"
+                    />
+                    <p-button
+                      class="move-up-btn"
+                      icon="pi pi-minus"
+                      size="small"
+                      ariaLabel="上移一個版位"
+                      title="上移一個版位"
+                      [text]="true"
+                      [disabled]="item.slot <= minSlot"
+                      (onClick)="moveUp(item)"
+                    />
+                    <p-button class="edit-btn" label="編輯" size="small" [text]="true" (onClick)="edit(day, row)" />
+                    <p-button class="copy-btn" label="複製" size="small" [text]="true" (onClick)="copy(item)" />
+                    <p-button
+                      class="delete-btn"
+                      label="刪除"
+                      size="small"
+                      severity="danger"
+                      [text]="true"
+                      (onClick)="confirmDelete(item)"
+                    />
+                  } @else {
+                    <p-button class="edit-btn" label="編輯" size="small" [text]="true" (onClick)="edit(day, row)" />
+                    <p-button
+                      class="paste-btn"
+                      label="貼上"
+                      size="small"
+                      [text]="true"
+                      [disabled]="!copied()"
+                      (onClick)="paste(day, row)"
+                    />
+                  }
+                </span>
+                <span class="cell promo-code">{{ row.item?.promotion?.promoCode }}</span>
+                <span class="cell topic">{{ row.item?.topic }}</span>
+                <span class="cell description">{{ row.item?.description }}</span>
+              </div>
+            }
+          }
+        </section>
+      }
+    }
+  </div>
+}

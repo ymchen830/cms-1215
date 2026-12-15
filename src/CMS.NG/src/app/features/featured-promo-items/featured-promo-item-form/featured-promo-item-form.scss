@@ -1,0 +1,39 @@
+:host {
+  display: block;
+  flex: 1;
+  min-width: 0;
+}
+
+.slot-form {
+  border: 2px solid var(--app-text);
+  border-radius: 6px;
+  padding: 1rem;
+  background: #fff;
+}
+
+.form-field input,
+.form-field p-autocomplete,
+:host ::ng-deep .form-field .p-autocomplete,
+:host ::ng-deep .form-field .p-autocomplete-input {
+  width: 100%;
+}
+
+.form-field p-autocomplete {
+  display: block;
+  max-width: 32rem;
+}
+
+.promo-option {
+  display: flex;
+  flex-direction: column;
+}
+
+.promo-option small {
+  color: var(--app-text-muted);
+}
+
+.form-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
