@@ -1,0 +1,32 @@
+<div class="page-header">
+  <h1>檢視課程群組</h1>
+  <div class="actions">
+    <p-button class="back-btn" icon="pi pi-arrow-left" label="返回" severity="secondary" (onClick)="back()" />
+    @if (courseGroup()) {
+      <p-button class="edit-btn" icon="pi pi-pencil" label="編輯" (onClick)="edit()" />
+    }
+  </div>
+</div>
+
+@if (loading()) {
+  <div class="card state">載入中…</div>
+} @else if (notFound()) {
+  <div class="card state not-found">找不到此課程群組</div>
+} @else if (courseGroup(); as g) {
+  <div class="card">
+    <h2>課程群組資料</h2>
+    <dl class="detail">
+      <dt>主代碼</dt>
+      <dd data-field="pkid">{{ g.pkid }}</dd>
+
+      <dt>群組名稱</dt>
+      <dd data-field="description">{{ g.description }}</dd>
+
+      <dt>課程數</dt>
+      <dd data-field="courseCount">{{ g.courseCount }}</dd>
+
+      <dt>廠商課程群組數</dt>
+      <dd data-field="partnerCourseGroupCount">{{ g.partnerCourseGroupCount }}</dd>
+    </dl>
+  </div>
+}

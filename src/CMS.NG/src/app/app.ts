@@ -41,7 +41,10 @@ export class App {
       label: '課程管理 Course',
       icon: 'pi pi-book',
       expanded: true,
-      items: [{ label: '合作廠商 Partner', icon: 'pi pi-building', route: '/partners' }],
+      items: [
+        { label: '合作廠商 Partner', icon: 'pi pi-building', route: '/partners' },
+        { label: '課程群組 CourseGroup', icon: 'pi pi-sitemap', route: '/course-groups' },
+      ],
     },
   ]);
 

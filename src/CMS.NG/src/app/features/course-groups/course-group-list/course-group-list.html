@@ -1,0 +1,112 @@
+<p-confirmdialog />
+
+<div class="page-header">
+  <h1>課程群組 CourseGroup <span class="subtitle">課程分類群組</span></h1>
+  <div class="actions">
+    <p-button
+      class="filter-btn"
+      icon="pi pi-filter"
+      label="搜尋條件"
+      severity="secondary"
+      [badge]="activeFilterCount ? '' + activeFilterCount : undefined"
+      (onClick)="openFilters()"
+    />
+    <p-button class="add-btn" icon="pi pi-plus" label="新增" (onClick)="add()" />
+  </div>
+</div>
+
+<div class="table-card">
+  <p-table
+    [value]="courseGroups()"
+    dataKey="pkid"
+    [loading]="loading()"
+    [paginator]="true"
+    paginatorPosition="top"
+    [first]="first"
+    [rows]="rows"
+    [rowsPerPageOptions]="rowsPerPageOptions"
+    [showCurrentPageReport]="true"
+    currentPageReportTemplate="{first}–{last} 筆，共 {totalRecords} 筆"
+    [sortField]="sortField"
+    [sortOrder]="sortOrder"
+    [resetPageOnSort]="false"
+    [showGridlines]="true"
+    [stripedRows]="true"
+    (onSort)="onSort($event)"
+    (onPage)="onPage($event)"
+  >
+    <ng-template #header>
+      <tr>
+        <th pSortableColumn="pkid" class="col-narrow">主代碼 <p-sortIcon field="pkid" /></th>
+        <th pSortableColumn="description">群組名稱 <p-sortIcon field="description" /></th>
+        <th pSortableColumn="courseCount" class="col-center">課程數 <p-sortIcon field="courseCount" /></th>
+        <th pSortableColumn="partnerCourseGroupCount" class="col-center">廠商課程群組數 <p-sortIcon field="partnerCourseGroupCount" /></th>
+        <th class="col-actions">操作</th>
+      </tr>
+    </ng-template>
+
+    <ng-template #body let-courseGroup>
+      <tr class="course-group-row">
+        <td>{{ courseGroup.pkid }}</td>
+        <td>{{ courseGroup.description }}</td>
+        <td class="col-center">{{ courseGroup.courseCount }}</td>
+        <td class="col-center">{{ courseGroup.partnerCourseGroupCount }}</td>
+        <td class="col-actions">
+          <p-button
+            class="view-btn"
+            icon="pi pi-eye"
+            [text]="true"
+            [rounded]="true"
+            severity="secondary"
+            ariaLabel="檢視"
+            (onClick)="view(courseGroup)"
+          />
+          <p-button
+            class="edit-btn"
+            icon="pi pi-pencil"
+            [text]="true"
+            [rounded]="true"
+            severity="info"
+            ariaLabel="編輯"
+            (onClick)="edit(courseGroup)"
+          />
+          <p-button
+            class="delete-btn"
+            icon="pi pi-trash"
+            [text]="true"
+            [rounded]="true"
+            severity="danger"
+            ariaLabel="刪除"
+            (onClick)="confirmDelete(courseGroup)"
+          />
+        </td>
+      </tr>
+    </ng-template>
+
+    <ng-template #emptymessage>
+      <tr>
+        <td colspan="5" class="empty">查無資料</td>
+      </tr>
+    </ng-template>
+  </p-table>
+</div>
+
+<p-drawer [(visible)]="filterVisible" position="right" header="搜尋條件" styleClass="filter-drawer">
+  <form class="filter-form" (ngSubmit)="applyFilters()">
+    <div class="form-field">
+      <label for="filter-keyword">關鍵字</label>
+      <input
+        pInputText
+        id="filter-keyword"
+        name="keyword"
+        placeholder="群組名稱"
+        [(ngModel)]="draftFilters.keyword"
+      />
+    </div>
+
+    <div class="filter-actions">
+      <p-button type="button" icon="pi pi-times" label="清除" severity="secondary" (onClick)="clearFilters()" />
+      <p-button type="submit" icon="pi pi-search" label="搜尋" />
+    </div>
+  </form>
+</p-drawer>

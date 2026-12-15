@@ -1,0 +1,44 @@
+<form [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <div class="page-header">
+    <h1>{{ isEdit ? '編輯課程群組' : '新增課程群組' }}</h1>
+    <div class="actions">
+      <p-button
+        class="cancel-btn"
+        type="button"
+        icon="pi pi-times"
+        label="取消"
+        severity="secondary"
+        (onClick)="cancel()"
+      />
+      @if (!notFound()) {
+        <p-button
+          class="save-btn"
+          type="submit"
+          icon="pi pi-check"
+          label="儲存"
+          [loading]="saving()"
+          [disabled]="loading()"
+        />
+      }
+    </div>
+  </div>
+
+  @if (notFound()) {
+    <div class="card not-found">找不到此課程群組</div>
+  } @else {
+    <div class="card">
+      <h2>課程群組資料</h2>
+
+      <div class="form-field">
+        <label for="description">群組名稱 <span class="required">*</span></label>
+        <input pInputText id="description" formControlName="description" maxlength="100" />
+        @if (showError('description', 'required')) {
+          <small class="error">群組名稱為必填</small>
+        }
+        @if (showError('description', 'maxlength')) {
+          <small class="error">群組名稱不可超過 100 字</small>
+        }
+      </div>
+    </div>
+  }
+</form>
