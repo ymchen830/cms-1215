@@ -1,0 +1,68 @@
+<form [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <div class="page-header">
+    <h1>{{ isEdit ? '編輯角色' : '新增角色' }}</h1>
+    <div class="actions">
+      <p-button
+        class="cancel-btn"
+        type="button"
+        icon="pi pi-times"
+        label="取消"
+        severity="secondary"
+        (onClick)="cancel()"
+      />
+      @if (!notFound()) {
+        <p-button
+          class="save-btn"
+          type="submit"
+          icon="pi pi-check"
+          label="儲存"
+          [loading]="saving()"
+          [disabled]="loading()"
+        />
+      }
+    </div>
+  </div>
+
+  @if (notFound()) {
+    <div class="card not-found">找不到此角色</div>
+  } @else {
+    <div class="card">
+      <h2>角色資料</h2>
+
+      <div class="form-field">
+        <label for="roleId">角色代碼 <span class="required">*</span></label>
+        <input pInputText id="roleId" formControlName="roleId" maxlength="200" placeholder="請輸入角色代碼" />
+        @if (showError('roleId', 'required')) {
+          <small class="error">角色代碼為必填</small>
+        }
+        @if (showError('roleId', 'duplicate')) {
+          <small class="error">角色代碼已存在</small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="roleName">角色名稱 <span class="required">*</span></label>
+        <input pInputText id="roleName" formControlName="roleName" maxlength="200" />
+        @if (showError('roleName', 'required')) {
+          <small class="error">角色名稱為必填</small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="permissionLevel">權限等級 <span class="required">*</span></label>
+        <p-inputnumber inputId="permissionLevel" formControlName="permissionLevel" [useGrouping]="false" />
+        @if (showError('permissionLevel', 'required')) {
+          <small class="error">權限等級為必填</small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="description">描述</label>
+        <input pInputText id="description" formControlName="description" maxlength="400" />
+        @if (showError('description', 'maxlength')) {
+          <small class="error">描述不可超過 400 字</small>
+        }
+      </div>
+    </div>
+  }
+</form>

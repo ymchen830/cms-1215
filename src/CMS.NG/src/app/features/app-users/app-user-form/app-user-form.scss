@@ -1,0 +1,16 @@
+.load-error {
+  color: var(--app-text-muted);
+}
+
+.form-field p-multiselect,
+:host ::ng-deep .form-field .p-multiselect {
+  width: 100%;
+}
+
+/* Let selected role chips wrap onto several lines instead of overflowing. */
+:host ::ng-deep .p-multiselect-label {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  white-space: normal;
+}

@@ -1,0 +1,16 @@
+@CMS.API_HostAddress = http://localhost:5000
+
+GET {{CMS.API_HostAddress}}/api/appRoles
+Accept: application/json
+
+###
+
+POST {{CMS.API_HostAddress}}/api/appRoles/query
+Content-Type: application/json
+
+{ "keyword": "admin" }
+
+###
+
+GET {{CMS.API_HostAddress}}/api/appRoles/Admin
+Accept: application/json

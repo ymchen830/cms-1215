@@ -1,0 +1,16 @@
+# .NET build output
+bin/
+obj/
+.vs/
+*.user
+TestResults/
+*.suo
+
+# Node / Angular (see also src/CMS.NG/.gitignore)
+node_modules/
+dist/
+.angular/
+
+# OS / editor
+Thumbs.db
+.DS_Store

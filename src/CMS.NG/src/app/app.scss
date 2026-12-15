@@ -1,0 +1,104 @@
+.layout {
+  display: flex;
+  min-height: 100vh;
+}
+
+.sidebar {
+  flex: 0 0 215px;
+  width: 215px;
+  background: var(--app-sidebar-bg);
+  color: var(--app-sidebar-text);
+  transition: flex-basis 0.15s ease, width 0.15s ease;
+
+  .collapsed & {
+    flex-basis: 56px;
+    width: 56px;
+  }
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 64px;
+  padding: 0 0.75rem;
+  border-bottom: 1px solid var(--app-sidebar-border);
+
+  .brand-name {
+    font-size: 1.25rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: #fff;
+  }
+}
+
+.collapse-btn,
+.nav-group-header {
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.collapse-btn {
+  padding: 0.5rem;
+  border-radius: 6px;
+
+  &:hover {
+    background: var(--app-sidebar-bg-active);
+  }
+}
+
+.nav {
+  padding-top: 0.5rem;
+}
+
+.nav-group-header,
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.7rem 0.9rem;
+  text-align: left;
+
+  &:hover {
+    background: var(--app-sidebar-bg-active);
+  }
+
+  .nav-label {
+    flex: 1;
+  }
+}
+
+.nav-group-header {
+  font-weight: 500;
+}
+
+.nav-items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nav-item {
+  padding-left: 2rem;
+  color: var(--app-sidebar-text-muted);
+  text-decoration: none;
+
+  .collapsed & {
+    padding-left: 0.9rem;
+  }
+
+  &.active {
+    background: var(--app-sidebar-bg-active);
+    color: #fff;
+  }
+}
+
+.content {
+  flex: 1;
+  min-width: 0;
+  padding: 1.25rem 1.5rem;
+}

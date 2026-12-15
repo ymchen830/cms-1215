@@ -1,0 +1,24 @@
+using CMS.API.Repositories;
+using CMS.API.Tests.Fakes;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
+namespace CMS.API.Tests;
+
+/// <summary>Hosts the real API pipeline in memory with the repositories swapped for in-memory fakes.</summary>
+public class CmsApiFactory : WebApplicationFactory<Program>
+{
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<IAppRoleRepository>();
+            services.AddSingleton<IAppRoleRepository, FakeAppRoleRepository>();
+
+            services.RemoveAll<IAppUserRepository>();
+            services.AddSingleton<IAppUserRepository, FakeAppUserRepository>();
+        });
+    }
+}

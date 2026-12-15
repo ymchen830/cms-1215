@@ -1,0 +1,140 @@
+<div class="page-header">
+  <h1>使用者 AppUser <span class="subtitle">系統使用者</span></h1>
+  <div class="actions">
+    <p-button
+      class="filter-btn"
+      icon="pi pi-filter"
+      label="搜尋條件"
+      severity="secondary"
+      [badge]="activeFilterCount ? '' + activeFilterCount : undefined"
+      (onClick)="openFilters()"
+    />
+    <p-button class="add-btn" icon="pi pi-plus" label="新增" (onClick)="add()" />
+  </div>
+</div>
+
+<div class="table-card">
+  <p-table
+    [value]="users()"
+    dataKey="userId"
+    [loading]="loading()"
+    [paginator]="true"
+    paginatorPosition="top"
+    [first]="first"
+    [rows]="rows"
+    [rowsPerPageOptions]="rowsPerPageOptions"
+    [showCurrentPageReport]="true"
+    currentPageReportTemplate="{first}–{last} 筆，共 {totalRecords} 筆"
+    [sortField]="sortField"
+    [sortOrder]="sortOrder"
+    [resetPageOnSort]="false"
+    [showGridlines]="true"
+    [stripedRows]="true"
+    (onSort)="onSort($event)"
+    (onPage)="onPage($event)"
+  >
+    <ng-template #header>
+      <tr>
+        <th pSortableColumn="pkid" class="col-narrow">主代碼 <p-sortIcon field="pkid" /></th>
+        <th pSortableColumn="userId">使用者帳號 <p-sortIcon field="userId" /></th>
+        <th pSortableColumn="userName">使用者名稱 <p-sortIcon field="userName" /></th>
+        <th pSortableColumn="isActive" class="col-center">啟用 <p-sortIcon field="isActive" /></th>
+        <th pSortableColumn="roleNames">角色 <p-sortIcon field="roleNames" /></th>
+        <th pSortableColumn="passwordUpdatedTime" class="col-date">
+          密碼更新時間 <p-sortIcon field="passwordUpdatedTime" />
+        </th>
+        <th class="col-actions">操作</th>
+      </tr>
+    </ng-template>
+
+    <ng-template #body let-user>
+      <tr class="user-row">
+        <td>{{ user.pkid }}</td>
+        <td>{{ user.userId }}</td>
+        <td>{{ user.userName }}</td>
+        <td class="col-center">
+          <p-tag [value]="user.isActive ? '啟用' : '停用'" [severity]="user.isActive ? 'success' : 'secondary'" />
+        </td>
+        <td>{{ user.roleNames }}</td>
+        <td class="col-date">{{ user.passwordUpdatedTime | date: 'yyyy-MM-dd HH:mm' }}</td>
+        <td class="col-actions">
+          <p-button
+            class="view-btn"
+            icon="pi pi-eye"
+            [text]="true"
+            [rounded]="true"
+            severity="secondary"
+            ariaLabel="檢視"
+            (onClick)="view(user)"
+          />
+          <p-button
+            class="edit-btn"
+            icon="pi pi-pencil"
+            [text]="true"
+            [rounded]="true"
+            severity="info"
+            ariaLabel="編輯"
+            (onClick)="edit(user)"
+          />
+        </td>
+      </tr>
+    </ng-template>
+
+    <ng-template #emptymessage>
+      <tr>
+        <td colspan="7" class="empty">查無資料</td>
+      </tr>
+    </ng-template>
+  </p-table>
+</div>
+
+<p-drawer [(visible)]="filterVisible" position="right" header="搜尋條件" styleClass="filter-drawer">
+  <form class="filter-form" (ngSubmit)="applyFilters()">
+    <div class="form-field">
+      <label for="filter-keyword">關鍵字</label>
+      <input
+        pInputText
+        id="filter-keyword"
+        name="keyword"
+        placeholder="使用者帳號、使用者名稱"
+        [(ngModel)]="draftFilters.keyword"
+      />
+    </div>
+
+    <div class="form-field">
+      <label for="filter-active">啟用狀態</label>
+      <p-select
+        inputId="filter-active"
+        name="isActive"
+        appendTo="body"
+        [options]="activeOptions"
+        optionLabel="label"
+        optionValue="pkid"
+        [showClear]="true"
+        placeholder="全部"
+        [(ngModel)]="draftFilters.isActive"
+      />
+    </div>
+
+    <div class="form-field">
+      <label for="filter-role">角色</label>
+      <p-select
+        inputId="filter-role"
+        name="roleId"
+        appendTo="body"
+        [options]="roleOptions"
+        optionLabel="label"
+        optionValue="pkid"
+        [filter]="roleOptions.length >= 10"
+        [showClear]="true"
+        placeholder="全部"
+        [(ngModel)]="draftFilters.roleId"
+      />
+    </div>
+
+    <div class="filter-actions">
+      <p-button type="button" icon="pi pi-times" label="清除" severity="secondary" (onClick)="clearFilters()" />
+      <p-button type="submit" icon="pi pi-search" label="搜尋" />
+    </div>
+  </form>
+</p-drawer>

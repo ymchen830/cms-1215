@@ -1,0 +1,38 @@
+<div class="page-header">
+  <h1>檢視角色</h1>
+  <div class="actions">
+    <p-button class="back-btn" icon="pi pi-arrow-left" label="返回" severity="secondary" (onClick)="back()" />
+    @if (role()) {
+      <p-button class="edit-btn" icon="pi pi-pencil" label="編輯" (onClick)="edit()" />
+    }
+  </div>
+</div>
+
+@if (loading()) {
+  <div class="card state">載入中…</div>
+} @else if (notFound()) {
+  <div class="card state not-found">找不到此角色</div>
+} @else if (role(); as r) {
+  <div class="card">
+    <h2>角色資料</h2>
+    <dl class="detail">
+      <dt>主代碼</dt>
+      <dd data-field="pkid">{{ r.pkid }}</dd>
+
+      <dt>角色代碼</dt>
+      <dd data-field="roleId">{{ r.roleId }}</dd>
+
+      <dt>角色名稱</dt>
+      <dd data-field="roleName">{{ r.roleName }}</dd>
+
+      <dt>權限等級</dt>
+      <dd data-field="permissionLevel">{{ r.permissionLevel }}</dd>
+
+      <dt>描述</dt>
+      <dd data-field="description">{{ r.description || '—' }}</dd>
+
+      <dt>使用者數</dt>
+      <dd data-field="userCount">{{ r.userCount }}</dd>
+    </dl>
+  </div>
+}

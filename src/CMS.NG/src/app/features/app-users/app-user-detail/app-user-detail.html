@@ -1,0 +1,50 @@
+<div class="page-header">
+  <h1>檢視使用者</h1>
+  <div class="actions">
+    <p-button class="back-btn" icon="pi pi-arrow-left" label="返回" severity="secondary" (onClick)="back()" />
+    @if (user()) {
+      <p-button class="edit-btn" icon="pi pi-pencil" label="編輯" (onClick)="edit()" />
+    }
+  </div>
+</div>
+
+@if (loading()) {
+  <div class="card state">載入中…</div>
+} @else if (notFound()) {
+  <div class="card state not-found">找不到此使用者</div>
+} @else if (user(); as u) {
+  <div class="card">
+    <h2>使用者資料</h2>
+    <dl class="detail">
+      <dt>主代碼</dt>
+      <dd data-field="pkid">{{ u.pkid }}</dd>
+
+      <dt>使用者帳號</dt>
+      <dd data-field="userId">{{ u.userId }}</dd>
+
+      <dt>使用者名稱</dt>
+      <dd data-field="userName">{{ u.userName }}</dd>
+
+      <dt>啟用</dt>
+      <dd data-field="isActive">
+        <p-tag [value]="u.isActive ? '啟用' : '停用'" [severity]="u.isActive ? 'success' : 'secondary'" />
+      </dd>
+
+      <dt>密碼更新時間</dt>
+      <dd data-field="passwordUpdatedTime">
+        {{ u.passwordUpdatedTime ? (u.passwordUpdatedTime | date: 'yyyy-MM-dd HH:mm') : '—' }}
+      </dd>
+    </dl>
+  </div>
+
+  <div class="card">
+    <h2>角色</h2>
+    <div class="roles" data-field="roles">
+      @for (role of u.roles; track role.roleId) {
+        <a class="role-link" [routerLink]="['/app-roles', role.roleId]">{{ role.roleName }} ({{ role.roleId }})</a>
+      } @empty {
+        <span class="state">尚未指派角色</span>
+      }
+    </div>
+  </div>
+}
