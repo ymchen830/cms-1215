@@ -1,0 +1,48 @@
+.table-card {
+  background: #fff;
+  border: 1px solid var(--app-card-border);
+  border-radius: 6px;
+  overflow-x: auto;
+}
+
+.col-narrow {
+  width: 6rem;
+}
+
+.col-title {
+  min-width: 14rem;
+}
+
+.col-date {
+  width: 9rem;
+  white-space: nowrap;
+}
+
+.col-num {
+  width: 6rem;
+  text-align: right;
+}
+
+.col-center {
+  width: 7rem;
+  text-align: center;
+}
+
+.col-actions {
+  width: 10rem;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.empty {
+  padding: 2rem;
+  text-align: center;
+  color: var(--app-text-muted);
+}
+
+.filter-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1.5rem;
+}

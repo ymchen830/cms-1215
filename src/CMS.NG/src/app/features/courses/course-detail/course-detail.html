@@ -1,0 +1,128 @@
+<div class="page-header">
+  <h1>檢視課程</h1>
+  <div class="actions">
+    <p-button class="back-btn" icon="pi pi-arrow-left" label="返回" severity="secondary" (onClick)="back()" />
+    @if (course()) {
+      <p-button class="edit-btn" icon="pi pi-pencil" label="編輯" (onClick)="edit()" />
+    }
+  </div>
+</div>
+
+@if (loading()) {
+  <div class="card state">載入中…</div>
+} @else if (notFound()) {
+  <div class="card state not-found">找不到此課程</div>
+} @else if (course(); as c) {
+  <div class="card">
+    <h2>課程資料</h2>
+    <dl class="detail">
+      <dt>主代碼</dt>
+      <dd data-field="pkid">{{ c.pkid }}</dd>
+
+      <dt>課程名稱</dt>
+      <dd data-field="title">{{ c.title }}</dd>
+
+      <dt>官方課程名稱</dt>
+      <dd data-field="officialTitle">{{ c.officialTitle }}</dd>
+
+      <dt>簡介代碼</dt>
+      <dd data-field="courseId">{{ c.courseId }}</dd>
+
+      <dt>科目代碼</dt>
+      <dd data-field="prodCourseId">{{ c.prodCourseId }}</dd>
+
+      <dt>友善網址</dt>
+      <dd data-field="friendlyUrl">{{ c.friendlyUrl }}</dd>
+
+      <dt>顯示順序</dt>
+      <dd data-field="displayOrder">{{ c.displayOrder }}</dd>
+
+      <dt>原廠</dt>
+      <dd data-field="partner"><a [routerLink]="['/partners', c.partner.pkid]">{{ c.partner.name }}</a></dd>
+
+      <dt>課程群組</dt>
+      <dd data-field="courseGroup">@if (c.courseGroup) {
+        <a [routerLink]="['/course-groups', c.courseGroup.pkid]">{{ c.courseGroup.description }}</a>
+      }</dd>
+
+      <dt>上架狀態</dt>
+      <dd data-field="publishStatus"><a [routerLink]="['/publish-statuses', c.publishStatus.pkid]">{{ c.publishStatus.description }}</a></dd>
+
+      <dt>允許重聽</dt>
+      <dd data-field="canRepeat"><p-tag [value]="c.canRepeat ? '是' : '否'" [severity]="c.canRepeat ? 'success' : 'secondary'" /></dd>
+
+    </dl>
+  </div>
+
+  <div class="card">
+    <h2>上架與價格</h2>
+    <dl class="detail">
+      <dt>上架日期</dt>
+      <dd data-field="scheduleOn">{{ c.scheduleOn }}</dd>
+
+      <dt>下架日期</dt>
+      <dd data-field="scheduleOff">{{ c.scheduleOff }}</dd>
+
+      <dt>時數</dt>
+      <dd data-field="hour">{{ c.hour }}</dd>
+
+      <dt>定價</dt>
+      <dd data-field="listPrice">{{ c.listPrice | number: '1.0-0' }}</dd>
+
+      <dt>點數</dt>
+      <dd data-field="learningCredit">{{ c.learningCredit | number: '1.1-1' }}</dd>
+
+    </dl>
+  </div>
+
+  <div class="card">
+    <h2>課程內容</h2>
+    <dl class="detail">
+      <dt>教材</dt>
+      <dd class="long" data-field="material">{{ c.material }}</dd>
+
+      <dt>課程目標</dt>
+      <dd class="long" data-field="objective">{{ c.objective }}</dd>
+
+      <dt>適合對象</dt>
+      <dd class="long" data-field="target">{{ c.target }}</dd>
+
+      <dt>先備條件</dt>
+      <dd class="long" data-field="prerequisites">{{ c.prerequisites }}</dd>
+
+      <dt>課程大綱</dt>
+      <dd class="long" data-field="outline">{{ c.outline }}</dd>
+
+      <dt>對應認證／考試</dt>
+      <dd class="long" data-field="towardCertOrExam">{{ c.towardCertOrExam }}</dd>
+
+      <dt>備註</dt>
+      <dd class="long" data-field="note">{{ c.note }}</dd>
+
+      <dt>其他資訊</dt>
+      <dd class="long" data-field="otherInfo">{{ c.otherInfo }}</dd>
+
+    </dl>
+  </div>
+
+  <div class="card">
+    <h2>關聯資料</h2>
+    <dl class="detail">
+      <dt>常見問題數</dt>
+      <dd data-field="faqCount">{{ c.faqCount }}</dd>
+
+      <dt>相關連結數</dt>
+      <dd data-field="relatedLinkCount">{{ c.relatedLinkCount }}</dd>
+
+      <dt>熱門課程數</dt>
+      <dd data-field="hotCourseCount">{{ c.hotCourseCount }}</dd>
+
+      <dt>認證數</dt>
+      <dd data-field="certificationCount">{{ c.certificationCount }}</dd>
+
+      <dt>職務類別數</dt>
+      <dd data-field="jobCategoryCount">{{ c.jobCategoryCount }}</dd>
+
+    </dl>
+  </div>
+}

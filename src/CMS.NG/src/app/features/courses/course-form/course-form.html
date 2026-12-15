@@ -1,0 +1,261 @@
+<form [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <div class="page-header">
+    <h1>{{ isEdit ? '編輯課程' : '新增課程' }}</h1>
+    <div class="actions">
+      <p-button
+        class="cancel-btn"
+        type="button"
+        icon="pi pi-times"
+        label="取消"
+        severity="secondary"
+        (onClick)="cancel()"
+      />
+      @if (!loadError()) {
+        <p-button
+          class="save-btn"
+          type="submit"
+          icon="pi pi-check"
+          label="儲存"
+          [loading]="saving()"
+          [disabled]="loading()"
+        />
+      }
+    </div>
+  </div>
+
+  @if (loadError(); as message) {
+    <div class="card load-error">{{ message }}</div>
+  } @else {
+    <div class="card">
+      <h2>課程資料</h2>
+
+      <div class="form-field">
+        <label for="title">課程名稱 <span class="required">*</span></label>
+        <input pInputText id="title" formControlName="title" maxlength="200" />
+        @if (showError('title', 'required')) {
+          <small class="error">課程名稱為必填</small>
+        }
+        @if (showError('title', 'maxlength')) {
+          <small class="error">課程名稱不可超過 200 字</small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="officialTitle">官方課程名稱</label>
+        <input pInputText id="officialTitle" formControlName="officialTitle" maxlength="300" />
+        @if (showError('officialTitle', 'maxlength')) {
+          <small class="error">官方課程名稱不可超過 300 字</small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="courseId">簡介代碼 <span class="required">*</span></label>
+        <input pInputText id="courseId" formControlName="courseId" maxlength="50" />
+        @if (showError('courseId', 'required')) {
+          <small class="error">簡介代碼為必填</small>
+        }
+        @if (showError('courseId', 'maxlength')) {
+          <small class="error">簡介代碼不可超過 50 字</small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="prodCourseId">科目代碼 <span class="required">*</span></label>
+        <input pInputText id="prodCourseId" formControlName="prodCourseId" maxlength="50" />
+        @if (showError('prodCourseId', 'required')) {
+          <small class="error">科目代碼為必填</small>
+        }
+        @if (showError('prodCourseId', 'maxlength')) {
+          <small class="error">科目代碼不可超過 50 字</small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="friendlyUrl">友善網址 <span class="required">*</span></label>
+        <input pInputText id="friendlyUrl" formControlName="friendlyUrl" maxlength="100" />
+        @if (showError('friendlyUrl', 'required')) {
+          <small class="error">友善網址為必填</small>
+        }
+        @if (showError('friendlyUrl', 'maxlength')) {
+          <small class="error">友善網址不可超過 100 字</small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="displayOrder">顯示順序 <span class="required">*</span></label>
+        <p-inputnumber inputId="displayOrder" formControlName="displayOrder" [useGrouping]="false" />
+        @if (showError('displayOrder', 'required')) {
+          <small class="error">顯示順序為必填</small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="partnerPkid">原廠 <span class="required">*</span></label>
+        <p-select
+          inputId="partnerPkid"
+          formControlName="partnerPkid"
+          appendTo="body"
+          [options]="partnerOptions"
+          optionLabel="label"
+          optionValue="pkid"
+          [filter]="partnerOptions.length >= 10"
+          placeholder="請選擇"
+        />
+        @if (showError('partnerPkid', 'required')) {
+          <small class="error">原廠為必選</small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="courseGroupPkid">課程群組</label>
+        <p-select
+          inputId="courseGroupPkid"
+          formControlName="courseGroupPkid"
+          appendTo="body"
+          [options]="courseGroupOptions"
+          optionLabel="label"
+          optionValue="pkid"
+          [filter]="courseGroupOptions.length >= 10"
+          [showClear]="true"
+          placeholder="無"
+        />
+      </div>
+
+      <div class="form-field">
+        <label for="publishStatusPkid">上架狀態 <span class="required">*</span></label>
+        <p-select
+          inputId="publishStatusPkid"
+          formControlName="publishStatusPkid"
+          appendTo="body"
+          [options]="publishStatusOptions"
+          optionLabel="label"
+          optionValue="pkid"
+          [filter]="publishStatusOptions.length >= 10"
+          placeholder="請選擇"
+        />
+        @if (showError('publishStatusPkid', 'required')) {
+          <small class="error">上架狀態為必選</small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="canRepeat">允許重聽</label>
+        <p-toggleswitch inputId="canRepeat" formControlName="canRepeat" />
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>上架與價格</h2>
+
+      <div class="form-field">
+        <label for="scheduleOn">上架日期 <span class="required">*</span></label>
+        <p-datepicker inputId="scheduleOn" formControlName="scheduleOn" appendTo="body" dateFormat="yy-mm-dd" [showIcon]="true" />
+        @if (showError('scheduleOn', 'required')) {
+          <small class="error">上架日期為必填</small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="scheduleOff">下架日期 <span class="required">*</span></label>
+        <p-datepicker inputId="scheduleOff" formControlName="scheduleOff" appendTo="body" dateFormat="yy-mm-dd" [showIcon]="true" />
+        @if (showError('scheduleOff', 'required')) {
+          <small class="error">下架日期為必填</small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="hour">時數 <span class="required">*</span></label>
+        <p-inputnumber inputId="hour" formControlName="hour" [useGrouping]="false" [min]="0" [max]="32767" />
+        @if (showError('hour', 'required')) {
+          <small class="error">時數為必填</small>
+        }
+        @if (showError('hour', 'max')) {
+          <small class="error">時數不可超過 32767</small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="listPrice">定價 <span class="required">*</span></label>
+        <p-inputnumber inputId="listPrice" formControlName="listPrice" [min]="0" [max]="999999999" />
+        @if (showError('listPrice', 'required')) {
+          <small class="error">定價為必填</small>
+        }
+        @if (showError('listPrice', 'max')) {
+          <small class="error">定價不可超過 999,999,999</small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="learningCredit">點數 <span class="required">*</span></label>
+        <p-inputnumber inputId="learningCredit" formControlName="learningCredit" [min]="0" [max]="99999999.9" [minFractionDigits]="1" [maxFractionDigits]="1" />
+        @if (showError('learningCredit', 'required')) {
+          <small class="error">點數為必填</small>
+        }
+      </div>
+
+    </div>
+
+    <div class="card">
+      <h2>課程內容</h2>
+
+      <div class="form-field">
+        <label for="material">教材</label>
+        <textarea pTextarea id="material" formControlName="material" rows="3" maxlength="500" ></textarea>
+        @if (showError('material', 'maxlength')) {
+          <small class="error">教材不可超過 500 字</small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="objective">課程目標</label>
+        <textarea pTextarea id="objective" formControlName="objective" rows="4" maxlength="4000" ></textarea>
+        @if (showError('objective', 'maxlength')) {
+          <small class="error">課程目標不可超過 4000 字</small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="target">適合對象</label>
+        <textarea pTextarea id="target" formControlName="target" rows="3" maxlength="500" ></textarea>
+        @if (showError('target', 'maxlength')) {
+          <small class="error">適合對象不可超過 500 字</small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="prerequisites">先備條件</label>
+        <textarea pTextarea id="prerequisites" formControlName="prerequisites" rows="4" maxlength="4000" ></textarea>
+        @if (showError('prerequisites', 'maxlength')) {
+          <small class="error">先備條件不可超過 4000 字</small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="outline">課程大綱</label>
+        <textarea pTextarea id="outline" formControlName="outline" rows="8" ></textarea>
+      </div>
+
+      <div class="form-field">
+        <label for="towardCertOrExam">對應認證／考試</label>
+        <textarea pTextarea id="towardCertOrExam" formControlName="towardCertOrExam" rows="4" ></textarea>
+      </div>
+
+      <div class="form-field">
+        <label for="note">備註</label>
+        <textarea pTextarea id="note" formControlName="note" rows="3" maxlength="4000" ></textarea>
+        @if (showError('note', 'maxlength')) {
+          <small class="error">備註不可超過 4000 字</small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="otherInfo">其他資訊</label>
+        <textarea pTextarea id="otherInfo" formControlName="otherInfo" rows="3" maxlength="4000" ></textarea>
+        @if (showError('otherInfo', 'maxlength')) {
+          <small class="error">其他資訊不可超過 4000 字</small>
+        }
+      </div>
+
+    </div>
+  }
+</form>

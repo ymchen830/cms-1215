@@ -1,0 +1,16 @@
+.load-error {
+  color: var(--app-text-muted);
+}
+
+.form-field p-select,
+.form-field p-inputnumber,
+.form-field p-datepicker,
+:host ::ng-deep .form-field .p-select,
+:host ::ng-deep .form-field .p-inputnumber,
+:host ::ng-deep .form-field .p-datepicker {
+  width: 100%;
+}
+
+textarea {
+  width: 100%;
+}

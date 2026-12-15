@@ -28,6 +28,9 @@ public class CmsApiFactory : WebApplicationFactory<Program>
 
             services.RemoveAll<ICourseGroupRepository>();
             services.AddSingleton<ICourseGroupRepository, FakeCourseGroupRepository>();
+
+            services.RemoveAll<ICourseRepository>();
+            services.AddSingleton<ICourseRepository, FakeCourseRepository>();
         });
     }
 }
