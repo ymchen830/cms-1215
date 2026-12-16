@@ -3,7 +3,7 @@ import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { environment } from '@env/environment';
 import { AuthService } from '../auth/auth.service';
-import { MenuGroup } from './menu.model';
+import { MyMenuGroup } from './menu.model';
 import { menuPages } from './menu-pages';
 
 /**
@@ -16,13 +16,15 @@ export class MenuService {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
-  private readonly loaded = signal<MenuGroup[]>([]);
+  private readonly loaded = signal<MyMenuGroup[]>([]);
+  private readonly isLoading = signal(false);
   private readonly loadFailed = signal(false);
   private readonly reloadCount = signal(0);
   /** Changes only when someone signs in or out, not when the user edits their profile. */
   private readonly token = computed(() => this.auth.profile()?.accessToken);
   private loadedToken: string | undefined;
 
+  readonly loading = this.isLoading.asReadonly();
   readonly failed = this.loadFailed.asReadonly();
   readonly groups = computed(() => {
     const routes = new Set(menuPages(this.router.config).map((page) => page.route));
@@ -42,13 +44,20 @@ export class MenuService {
         this.loaded.set([]);
       }
       this.loadFailed.set(false);
+      this.isLoading.set(!!token);
       if (!token) {
         return;
       }
 
-      const subscription = this.http.get<MenuGroup[]>(`${environment.apiUrl}/menus/mine`).subscribe({
-        next: (groups) => this.loaded.set(groups),
-        error: () => this.loadFailed.set(true),
+      const subscription = this.http.get<MyMenuGroup[]>(`${environment.apiUrl}/menus/mine`).subscribe({
+        next: (groups) => {
+          this.loaded.set(groups);
+          this.isLoading.set(false);
+        },
+        error: () => {
+          this.loadFailed.set(true);
+          this.isLoading.set(false);
+        },
       });
       onCleanup(() => subscription.unsubscribe());
     });

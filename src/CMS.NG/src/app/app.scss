@@ -76,6 +76,12 @@
   font-weight: 500;
 }
 
+.nav-loading {
+  margin: 0;
+  padding: 0.7rem 0.9rem;
+  color: var(--app-sidebar-text-muted);
+}
+
 .nav-error {
   display: flex;
   flex-wrap: wrap;

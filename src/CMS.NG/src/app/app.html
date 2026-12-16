@@ -35,6 +35,9 @@
             </button>
           </div>
         }
+        @if (menu.loading() && !menu.groups().length && !sidebarCollapsed()) {
+          <p class="nav-loading">載入中…</p>
+        }
         @for (group of menu.groups(); track group.pkid) {
           @let groupLabel = group.labelZh + ' ' + group.labelEn;
           @let expanded = !collapsedGroups().has(group.pkid);

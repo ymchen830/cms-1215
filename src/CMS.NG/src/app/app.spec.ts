@@ -9,7 +9,7 @@ import { MessageService } from 'primeng/api';
 import { App } from './app';
 import { AuthService, LOGIN_URL } from './core/auth/auth.service';
 import { makeTestToken, storeTestProfile } from './core/auth/auth.testing';
-import { MenuGroup } from './core/menu/menu.model';
+import { MyMenuGroup } from './core/menu/menu.model';
 import { MenuService } from './core/menu/menu.service';
 
 const MENU_URL = `${environment.apiUrl}/menus/mine`;
@@ -18,7 +18,7 @@ const MENU_URL = `${environment.apiUrl}/menus/mine`;
 class PageStub {}
 
 /** The menu as GET /api/menus/mine returns it: already filtered by role and in display order. */
-const MENU: MenuGroup[] = [
+const MENU: MyMenuGroup[] = [
   {
     pkid: 3,
     labelEn: 'Course',
@@ -60,7 +60,7 @@ describe('App', () => {
     fixture.detectChanges();
     return http.expectOne(MENU_URL);
   };
-  const answer = (request: TestRequest, menu: MenuGroup[]) => {
+  const answer = (request: TestRequest, menu: MyMenuGroup[]) => {
     request.flush(menu);
     fixture.detectChanges();
   };
@@ -114,13 +114,15 @@ describe('App', () => {
     expect(sidebar()).toEqual(['課程管理 Course: 課程 Course → /courses']);
   });
 
-  it('shows no menu before the API answers, nor when the user may see nothing', () => {
+  it('shows 載入中 until the API answers, and an empty menu when the user may see nothing', () => {
     const request = startApp();
     expect(sidebar()).toEqual([]);
+    expect(el().querySelector('.nav')?.textContent).toContain('載入中');
 
     answer(request, []);
 
     expect(sidebar()).toEqual([]);
+    expect(el().querySelector('.nav')?.textContent).not.toContain('載入中');
     expect(el().querySelector('.nav-error')).toBeNull();
     expect(el().querySelector('.topbar .logout-btn')).not.toBeNull();
   });

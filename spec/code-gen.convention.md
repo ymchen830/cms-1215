@@ -39,7 +39,7 @@
 
   ### Sidebar nav
   - Add a `MenuItem` row under the appropriate group to the initial menu in `database/menu.sql` (and `INSERT` it into existing databases); the client reads the menu from `GET /api/menus/mine`
-  - `Route` is the list page's path. Only `Admin` sees a new item until it is granted to a role in `AppRoleMenuItem`
+  - `Route` is the list page's path with a leading `/`, e.g. `/courses`; an item whose route has no page is hidden. Only `Admin` sees a new item until it is granted to a role in `AppRoleMenuItem`
   
  
   ## Special Types
