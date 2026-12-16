@@ -52,6 +52,8 @@ public sealed class AdminAuthorizationTests : IDisposable
         { "DELETE", "/api/menuGroups/1", null },
         { "GET", "/api/menuItems", null },
         { "GET", "/api/menuItems/1", null },
+        { "GET", "/api/menuAuthorizations/User", null },
+        { "PUT", "/api/menuAuthorizations", """{"roleId":"User","menuItemPkids":[2]}""" },
         { "GET", "/api/lookups/appRoles", null },
     };
 
@@ -130,6 +132,7 @@ public sealed class AdminAuthorizationTests : IDisposable
     [InlineData("/api/publishStatuses")]
     [InlineData("/api/menuGroups")]
     [InlineData("/api/menuItems")]
+    [InlineData("/api/menuAuthorizations/User")]
     [InlineData("/api/lookups/appRoles")]
     public async Task AdminEndpoint_AdminRole_Returns200(string url)
     {
@@ -171,6 +174,7 @@ public sealed class AdminAuthorizationTests : IDisposable
             [
                 nameof(AppRolesController),
                 nameof(AppUsersController),
+                nameof(MenuAuthorizationsController),
                 nameof(MenuGroupsController),
                 nameof(MenuItemsController),
                 nameof(PublishStatusesController),

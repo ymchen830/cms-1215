@@ -1,0 +1,103 @@
+<p-confirmdialog />
+
+<div class="page-header">
+  <div class="start">
+    <h1>選單授權<span class="subtitle">Menu Authorization</span></h1>
+    @if (authorization(); as record) {
+      <app-row-audit-badge tableName="AppRole" [pkid]="record.pkid" />
+    }
+  </div>
+  <div class="actions">
+    @if (authorization()?.seesAllItems === false) {
+      <p-button
+        class="save-btn"
+        icon="pi pi-save"
+        label="儲存"
+        [disabled]="!dirty()"
+        [loading]="saving()"
+        (onClick)="save()"
+      />
+    }
+  </div>
+</div>
+
+@if (roleOptions().length) {
+  <div class="card">
+    <div class="form-field role-field">
+      <label for="role">角色</label>
+      <p-select
+        class="role-select"
+        inputId="role"
+        appendTo="body"
+        [options]="roleOptions()"
+        optionLabel="label"
+        optionValue="pkid"
+        placeholder="請選擇角色"
+        [filter]="roleOptions().length >= 10"
+        [disabled]="saving()"
+        [ngModel]="pickedRoleId()"
+        (onChange)="pickRole($event.value)"
+      />
+    </div>
+  </div>
+}
+
+@if (loading()) {
+  <div class="card state">載入中…</div>
+} @else if (loadError(); as message) {
+  <div class="card state load-error">{{ message }}</div>
+} @else if (authorization(); as record) {
+  @let locked = record.seesAllItems || saving();
+  <div class="card tree">
+    @if (record.seesAllItems) {
+      <p class="sees-all"><i class="pi pi-info-circle" aria-hidden="true"></i> 系統管理員可看到所有啟用的選單</p>
+    }
+    <ul>
+      @for (group of tree(); track group.pkid) {
+        <li>
+          <div class="row group-row">
+            <p-checkbox
+              [inputId]="'menu-group-' + group.pkid"
+              [binary]="true"
+              [ngModel]="group.checked"
+              [indeterminate]="group.partlyChecked"
+              [disabled]="locked"
+              (onChange)="toggleGroup(group)"
+            />
+            <label [for]="'menu-group-' + group.pkid"><i [class]="group.icon" aria-hidden="true"></i> {{ menuLabel(group) }}</label>
+            @if (!group.isActive) {
+              <p-tag class="note" value="已停用" severity="secondary" />
+            }
+          </div>
+          <ul [attr.aria-label]="menuLabel(group)">
+            @for (item of group.items; track item.pkid) {
+              <li class="row">
+                <p-checkbox
+                  [inputId]="'menu-item-' + item.pkid"
+                  [binary]="true"
+                  [ngModel]="item.checked"
+                  [disabled]="locked"
+                  (onChange)="toggleItem(item.pkid)"
+                />
+                <label [for]="'menu-item-' + item.pkid"><i [class]="item.icon" aria-hidden="true"></i> {{ menuLabel(item) }}</label>
+                @if (!item.isActive) {
+                  <p-tag class="note" value="已停用" severity="secondary" />
+                }
+                @if (item.unauthorized) {
+                  <p-tag class="note" value="尚未授權" severity="warn" />
+                }
+                @if (item.adminOnly) {
+                  <span class="note admin-only"><i class="pi pi-lock" aria-hidden="true"></i> 此頁僅限 Admin 使用</span>
+                }
+              </li>
+            }
+          </ul>
+        </li>
+      } @empty {
+        <li class="state">尚無選單項目</li>
+      }
+    </ul>
+  </div>
+} @else {
+  <div class="card state">請先選擇角色</div>
+}

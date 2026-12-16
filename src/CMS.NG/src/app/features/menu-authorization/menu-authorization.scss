@@ -1,0 +1,44 @@
+.role-field {
+  max-width: 28rem;
+  margin-bottom: 0;
+}
+
+.state {
+  color: var(--app-text-muted);
+}
+
+.load-error {
+  color: #dc2626;
+}
+
+.sees-all {
+  margin: 0 0 1rem;
+  color: var(--app-text-muted);
+}
+
+.tree ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  ul {
+    margin: 0 0 0.75rem 2rem;
+  }
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  padding: 0.35rem 0;
+}
+
+.group-row {
+  font-weight: 600;
+}
+
+.admin-only {
+  font-size: 0.85rem;
+  color: #b45309;
+}
