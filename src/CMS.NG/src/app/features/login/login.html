@@ -1,0 +1,36 @@
+<div class="login-page">
+  <form class="login-card" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <h1>CMS 登入</h1>
+
+    @if (errorMessage(); as message) {
+      <p-message class="login-error" severity="error" [text]="message" />
+    }
+
+    <div class="form-field">
+      <label for="userId">帳號 <span class="required">*</span></label>
+      <input pInputText id="userId" formControlName="userId" autocomplete="username" placeholder="請輸入帳號" />
+      @if (showError('userId')) {
+        <small class="error">帳號為必填</small>
+      }
+    </div>
+
+    <div class="form-field">
+      <label for="password">密碼 <span class="required">*</span></label>
+      <p-password
+        inputId="password"
+        formControlName="password"
+        [feedback]="false"
+        [toggleMask]="true"
+        autocomplete="current-password"
+        placeholder="請輸入密碼"
+        styleClass="w-full"
+        [inputStyle]="{ width: '100%' }"
+      />
+      @if (showError('password')) {
+        <small class="error">密碼為必填</small>
+      }
+    </div>
+
+    <p-button class="login-btn" type="submit" label="登入" icon="pi pi-sign-in" [loading]="submitting()" styleClass="w-full" />
+  </form>
+</div>

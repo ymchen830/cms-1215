@@ -1,0 +1,50 @@
+.login-page {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 1rem;
+  background: var(--app-bg);
+}
+
+.login-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  width: 100%;
+  max-width: 360px;
+  padding: 2rem;
+  background: #fff;
+  border: 1px solid var(--app-card-border);
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 6%);
+
+  h1 {
+    margin: 0 0 0.5rem;
+    font-size: 1.4rem;
+    text-align: center;
+  }
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+
+  input {
+    width: 100%;
+  }
+
+  ::ng-deep .w-full {
+    width: 100%;
+  }
+}
+
+.required,
+.error {
+  color: #dc2626;
+}
+
+.login-btn ::ng-deep .p-button {
+  width: 100%;
+}

@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using CMS.API.Infrastructure;
 using CMS.API.Models;
 using CMS.API.Repositories;
@@ -191,9 +193,8 @@ public sealed class AppUsersEndpointTests : IDisposable
         Assert.Equal(DefaultPasswordHash, Repository.PasswordHashes["mallory"]);
     }
 
+    // appConfig also holds the JWT signing key; SetAppConfig keeps that key so the request is still authenticated.
     [Theory]
-    [InlineData(null)]                          // no appConfig row
-    [InlineData("not json")]
     [InlineData("""{"siteName":"CMS"}""")]      // no defaultPassword
     [InlineData("""{"defaultPassword":""}""")]
     public async Task Create_DefaultPasswordNotConfigured_Returns500AndCreatesNothing(string? appConfig)
@@ -205,6 +206,21 @@ public sealed class AppUsersEndpointTests : IDisposable
 
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync("/api/appUsers/gina")).StatusCode);
+        Assert.False(Repository.PasswordHashes.ContainsKey("gina"));
+    }
+
+    // Without a readable appConfig there is no signing key either, so the token cannot be validated.
+    [Theory]
+    [InlineData(null)]                          // no appConfig row
+    [InlineData("not json")]
+    public async Task Create_AppConfigMissingOrInvalid_Returns401AndCreatesNothing(string? appConfig)
+    {
+        SetAppConfig(appConfig);
+        var request = new AppUserRequest { UserId = "gina", UserName = "Gina" };
+
+        var response = await _client.PostAsJsonAsync("/api/appUsers", request);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         Assert.False(Repository.PasswordHashes.ContainsKey("gina"));
     }
 
@@ -280,7 +296,7 @@ public sealed class AppUsersEndpointTests : IDisposable
     [Fact]
     public async Task Update_IgnoresAnyPasswordSentByTheClient_AndNeedsNoDefaultPassword()
     {
-        SetAppConfig(null);
+        SetAppConfig("{}"); // signing key only, no defaultPassword
         var request = new { userId = Bob, userName = "Bob Lin", isActive = true, password = "N3w-password", passwordHash = "FORGED", roleIds = new[] { "User" } };
 
         var response = await _client.PutAsJsonAsync("/api/appUsers", request);
@@ -400,16 +416,34 @@ public sealed class AppUsersEndpointTests : IDisposable
         Assert.DoesNotContain("permissionLevel", json);
     }
 
+    /// <summary>
+    /// Replaces SysConfig appConfig. A JSON object keeps the JWT symmetricSecurityKey (so the test client's
+    /// token stays valid); null removes the row and any other text is stored as-is.
+    /// </summary>
     private void SetAppConfig(string? value)
     {
         if (value is null)
         {
             SysConfig.Values.Remove("appConfig");
+            return;
         }
-        else
+
+        JsonNode? node = null;
+        try
         {
-            SysConfig.Values["appConfig"] = value;
+            node = JsonNode.Parse(value);
         }
+        catch (JsonException)
+        {
+        }
+
+        if (node is JsonObject json && !json.ContainsKey(JwtTokenService.PropertyName))
+        {
+            json[JwtTokenService.PropertyName] = FakeSysConfigRepository.SymmetricSecurityKey;
+            value = json.ToJsonString();
+        }
+
+        SysConfig.Values["appConfig"] = value;
     }
 
     private async Task<List<AppUser>> PostQueryAsync(AppUserQuery query)

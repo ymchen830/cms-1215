@@ -19,7 +19,24 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
     options.SwaggerDoc("v1", new OpenApiInfo { Title = "CMS API", Version = "v1" });
+
+    // "Authorize" button in Swagger UI: paste the accessToken from POST /api/auth/login.
+    var bearer = new OpenApiSecurityScheme
+    {
+        Name = "Authorization",
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        In = ParameterLocation.Header,
+        Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "Bearer" },
+    };
+    options.AddSecurityDefinition("Bearer", bearer);
+    options.AddSecurityRequirement(new OpenApiSecurityRequirement { [bearer] = [] });
 });
+
+// JWT bearer authentication; the signing key comes from SysConfig 'appConfig'.symmetricSecurityKey.
+builder.Services.AddCmsJwtAuthentication();
+builder.Services.AddAuthorization();
 
 // Allow any localhost origin (any port), e.g. the Angular dev server on http://localhost:4200.
 builder.Services.AddCors(options =>
@@ -42,6 +59,8 @@ builder.Services.AddScoped<ICourseRepository, CourseRepository>();
 builder.Services.AddScoped<ITrainingCenterRepository, TrainingCenterRepository>();
 builder.Services.AddScoped<IPromotion2Repository, Promotion2Repository>();
 builder.Services.AddScoped<IFeaturedPromoItemRepository, FeaturedPromoItemRepository>();
+builder.Services.AddScoped<IAuthRepository, AuthRepository>();
+builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
 
 var app = builder.Build();
 
@@ -54,9 +73,11 @@ app.UseSwaggerUI(options =>
 
 app.UseCors(LocalhostCorsPolicy);
 
+app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapControllers();
+// Every controller requires an authenticated user; only [AllowAnonymous] ones (AuthController) are public.
+app.MapControllers().RequireAuthorization();
 
 app.Run();
 

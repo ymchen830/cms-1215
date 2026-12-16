@@ -1,6 +1,7 @@
 using CMS.API.Infrastructure;
 using CMS.API.Models;
 using CMS.API.Repositories;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CMS.API.Controllers;
@@ -8,6 +9,7 @@ namespace CMS.API.Controllers;
 [ApiController]
 [Route("api/appUsers")]
 [Produces("application/json")]
+[Authorize(Roles = AuthRoles.Admin)] // Admin only: 403 for any other signed-in user.
 public class AppUsersController(
     IAppUserRepository repository,
     IAppRoleRepository roleRepository,

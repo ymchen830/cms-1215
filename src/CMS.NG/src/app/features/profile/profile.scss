@@ -1,0 +1,32 @@
+.load-error,
+.no-roles {
+  color: var(--app-text-muted);
+}
+
+input.readonly {
+  background: var(--p-inputtext-disabled-background, #f1f5f9);
+  color: var(--app-text-muted);
+  cursor: default;
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.hint {
+  color: var(--app-text-muted);
+}
+
+.password-error {
+  margin: 0 0 0.75rem;
+  color: var(--p-red-600, #dc2626);
+}
+
+.roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}

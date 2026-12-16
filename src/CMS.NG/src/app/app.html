@@ -1,58 +1,86 @@
 <p-toast position="bottom-right" />
 
-<div class="layout" [class.collapsed]="sidebarCollapsed()">
-  <aside class="sidebar">
-    <div class="brand">
-      @if (!sidebarCollapsed()) {
-        <span class="brand-name">{{ title }}</span>
-      }
-      <button
-        type="button"
-        class="collapse-btn"
-        (click)="toggleSidebar()"
-        [attr.aria-label]="sidebarCollapsed() ? '展開選單' : '收合選單'"
-      >
-        <i class="pi" [class.pi-angle-left]="!sidebarCollapsed()" [class.pi-angle-right]="sidebarCollapsed()"></i>
-      </button>
-    </div>
+@if (!auth.isLoggedIn()) {
+  <!-- Signed out: only the Login page, without the sidebar / header. -->
+  <router-outlet />
+} @else {
+  <div class="layout" [class.collapsed]="sidebarCollapsed()">
+    <aside class="sidebar">
+      <div class="brand">
+        @if (!sidebarCollapsed()) {
+          <span class="brand-name">{{ title }}</span>
+        }
+        <button
+          type="button"
+          class="collapse-btn"
+          (click)="toggleSidebar()"
+          [attr.aria-label]="sidebarCollapsed() ? '展開選單' : '收合選單'"
+        >
+          <i class="pi" [class.pi-angle-left]="!sidebarCollapsed()" [class.pi-angle-right]="sidebarCollapsed()"></i>
+        </button>
+      </div>
 
-    <nav class="nav">
-      @for (group of navGroups(); track group.label) {
-        <div class="nav-group">
-          <button
-            type="button"
-            class="nav-group-header"
-            (click)="toggleGroup(group)"
-            [attr.aria-expanded]="group.expanded"
-            [attr.title]="group.label"
-          >
-            <i [class]="group.icon"></i>
-            @if (!sidebarCollapsed()) {
-              <span class="nav-label">{{ group.label }}</span>
-              <i class="pi chevron" [class.pi-angle-down]="group.expanded" [class.pi-angle-right]="!group.expanded"></i>
-            }
-          </button>
-
-          @if (group.expanded) {
-            <ul class="nav-items">
-              @for (item of group.items; track item.route) {
-                <li>
-                  <a class="nav-item" [routerLink]="item.route" routerLinkActive="active" [attr.title]="item.label">
-                    <i [class]="item.icon"></i>
-                    @if (!sidebarCollapsed()) {
-                      <span class="nav-label">{{ item.label }}</span>
-                    }
-                  </a>
-                </li>
+      <nav class="nav">
+        @for (group of visibleNavGroups(); track group.label) {
+          <div class="nav-group">
+            <button
+              type="button"
+              class="nav-group-header"
+              (click)="toggleGroup(group)"
+              [attr.aria-expanded]="group.expanded"
+              [attr.title]="group.label"
+            >
+              <i [class]="group.icon"></i>
+              @if (!sidebarCollapsed()) {
+                <span class="nav-label">{{ group.label }}</span>
+                <i class="pi chevron" [class.pi-angle-down]="group.expanded" [class.pi-angle-right]="!group.expanded"></i>
               }
-            </ul>
-          }
-        </div>
-      }
-    </nav>
-  </aside>
+            </button>
 
-  <main class="content">
-    <router-outlet />
-  </main>
-</div>
+            @if (group.expanded) {
+              <ul class="nav-items">
+                @for (item of group.items; track item.route) {
+                  <li>
+                    <a class="nav-item" [routerLink]="item.route" routerLinkActive="active" [attr.title]="item.label">
+                      <i [class]="item.icon"></i>
+                      @if (!sidebarCollapsed()) {
+                        <span class="nav-label">{{ item.label }}</span>
+                      }
+                    </a>
+                  </li>
+                }
+              </ul>
+            }
+          </div>
+        }
+      </nav>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <span class="user">
+          <i class="pi pi-user"></i>
+          <span class="user-name">{{ auth.userName() }}</span>
+        </span>
+        <a class="profile-link" routerLink="/profile" routerLinkActive="active">
+          <i class="pi pi-id-card"></i>
+          <span>我的資料</span>
+        </a>
+        <p-button
+          class="logout-btn"
+          type="button"
+          icon="pi pi-sign-out"
+          label="登出"
+          severity="secondary"
+          [text]="true"
+          size="small"
+          (onClick)="logout()"
+        />
+      </header>
+
+      <main class="content">
+        <router-outlet />
+      </main>
+    </div>
+  </div>
+}

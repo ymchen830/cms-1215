@@ -1,5 +1,7 @@
+using CMS.API.Infrastructure;
 using CMS.API.Models;
 using CMS.API.Repositories;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CMS.API.Controllers;
@@ -19,10 +21,13 @@ public class LookupsController(
     /// <summary>Most rows a keyword lookup returns.</summary>
     private const int MaxSearchResults = 20;
 
+    /// <summary>Admin only: the role list is used only by the AppUser maintenance pages.</summary>
     [HttpGet("appRoles")]
+    [Authorize(Roles = AuthRoles.Admin)]
     public async Task<ActionResult<IEnumerable<AppRoleLookup>>> GetAppRoles() =>
         Ok(await appRoleRepository.GetLookupAsync());
 
+    /// <summary>Open to every signed-in user: the Course pages (not Admin-only) need it.</summary>
     [HttpGet("publishStatuses")]
     public async Task<ActionResult<IEnumerable<PublishStatusLookup>>> GetPublishStatuses() =>
         Ok(await publishStatusRepository.GetLookupAsync());

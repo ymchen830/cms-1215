@@ -1,14 +1,31 @@
+import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { MessageService } from 'primeng/api';
 import { App } from './app';
+import { storeTestProfile } from './core/auth/auth.testing';
 
 describe('App', () => {
+  const groupLabels = (root: HTMLElement) =>
+    Array.from(root.querySelectorAll('.nav-group-header')).map((h) => h.textContent?.trim() ?? '');
+
+  afterEach(() => sessionStorage.clear());
+
   beforeEach(async () => {
+    // Signed in as an Admin unless a test says otherwise.
+    sessionStorage.clear();
+    storeTestProfile(['Admin', 'User']);
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter([]), provideNoopAnimations(), MessageService],
+      providers: [
+        provideRouter([]),
+        provideNoopAnimations(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        MessageService,
+      ],
     }).compileComponents();
   });
 
@@ -80,6 +97,99 @@ describe('App', () => {
       a.textContent?.includes('合作廠商 Partner'),
     );
     expect(link?.getAttribute('href')).toBe('/partners');
+  });
+
+  it('should show the signed-in UserName in the header', () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.topbar .user-name')?.textContent).toContain(
+      'Alice Chen',
+    );
+  });
+
+  it('should show the 系統管理 Admin menu when the roles include Admin', () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    expect(groupLabels(fixture.nativeElement)).toContain('系統管理 Admin');
+  });
+
+  it('should show the Admin menu for a single Admin role claim', () => {
+    storeTestProfile(['Admin']);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    expect(groupLabels(fixture.nativeElement)).toContain('系統管理 Admin');
+  });
+
+  it('should hide the 系統管理 Admin menu when the roles do not include Admin', () => {
+    storeTestProfile(['User', 'Editor']);
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const compiled = fixture.nativeElement as HTMLElement;
+
+    expect(groupLabels(compiled)).not.toContain('系統管理 Admin');
+    expect(groupLabels(compiled)).toContain('首頁 Home');
+    expect(groupLabels(compiled)).toContain('課程管理 Course');
+    expect(compiled.querySelector('a[href="/app-roles"]')).toBeNull();
+  });
+
+  it('should hide the Admin menu for a user without roles, and match the role exactly', () => {
+    storeTestProfile([]);
+    let fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    expect(groupLabels(fixture.nativeElement)).not.toContain('系統管理 Admin');
+
+    storeTestProfile(['admin', 'Administrators']);
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [App],
+      providers: [
+        provideRouter([]),
+        provideNoopAnimations(),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        MessageService,
+      ],
+    });
+    fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    expect(groupLabels(fixture.nativeElement)).not.toContain('系統管理 Admin');
+  });
+
+  it('should show a 我的資料 link to /profile in the header', () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    const link = (fixture.nativeElement as HTMLElement).querySelector('.topbar a.profile-link') as HTMLAnchorElement;
+    expect(link.textContent).toContain('我的資料');
+    expect(link.getAttribute('href')).toBe('/profile');
+  });
+
+  it('should log out: clear sessionStorage and go to the Login page', () => {
+    const fixture = TestBed.createComponent(App);
+    const router = TestBed.inject(Router);
+    spyOn(router, 'navigate').and.resolveTo(true);
+    fixture.detectChanges();
+    const compiled = fixture.nativeElement as HTMLElement;
+
+    (compiled.querySelector('.logout-btn button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(sessionStorage.length).toBe(0);
+    expect(router.navigate).toHaveBeenCalledWith(['/login']);
+    expect(compiled.querySelector('.sidebar')).toBeNull();
+  });
+
+  it('should not render the sidebar or header when signed out', () => {
+    sessionStorage.clear();
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const compiled = fixture.nativeElement as HTMLElement;
+
+    expect(compiled.querySelector('.sidebar')).toBeNull();
+    expect(compiled.querySelector('.topbar')).toBeNull();
   });
 
   it('should collapse and expand a menu group', () => {

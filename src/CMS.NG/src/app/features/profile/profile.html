@@ -1,0 +1,125 @@
+<form [formGroup]="form" (ngSubmit)="save()" novalidate autocomplete="off">
+  <div class="page-header">
+    <h1>我的資料</h1>
+    <div class="actions">
+      @if (!loadError()) {
+        <p-button
+          class="save-btn"
+          type="submit"
+          icon="pi pi-check"
+          label="儲存"
+          [loading]="saving()"
+          [disabled]="loading() || form.pristine"
+        />
+      }
+    </div>
+  </div>
+
+  @if (loadError(); as message) {
+    <div class="card load-error">{{ message }}</div>
+  } @else {
+    <div class="card">
+      <h2>使用者資料</h2>
+
+      <div class="form-field">
+        <label for="userId">使用者帳號</label>
+        <!-- Read-only: the account cannot be changed here. -->
+        <input pInputText id="userId" class="readonly" [value]="profile()?.userId ?? ''" readonly tabindex="-1" />
+      </div>
+
+      <div class="form-field">
+        <label for="userName">使用者名稱 <span class="required">*</span></label>
+        <input pInputText id="userName" formControlName="userName" maxlength="200" />
+        @if (showError('required')) {
+          <small class="error">使用者名稱為必填</small>
+        }
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>角色</h2>
+      <div class="roles">
+        @for (roleId of profile()?.roleIds ?? []; track roleId) {
+          <p-tag class="role" [value]="roleId" severity="secondary" />
+        } @empty {
+          <span class="no-roles">尚未指派角色</span>
+        }
+      </div>
+    </div>
+  }
+</form>
+
+@if (!loadError()) {
+  <form class="card password-card" [formGroup]="passwordForm" (ngSubmit)="changePassword()" novalidate>
+    <div class="card-header">
+      <h2>變更密碼</h2>
+      <p-button
+        class="change-password-btn"
+        type="submit"
+        icon="pi pi-key"
+        label="變更密碼"
+        [loading]="changingPassword()"
+      />
+    </div>
+
+    @if (passwordError(); as message) {
+      <p class="password-error error">{{ message }}</p>
+    }
+
+    <div class="form-field">
+      <label for="currentPassword">目前密碼 <span class="required">*</span></label>
+      <p-password
+        inputId="currentPassword"
+        formControlName="currentPassword"
+        [feedback]="false"
+        [toggleMask]="true"
+        autocomplete="current-password"
+        styleClass="w-full"
+        [inputStyle]="{ width: '100%' }"
+      />
+      @if (showPasswordError('currentPassword', 'required')) {
+        <small class="error">目前密碼為必填</small>
+      }
+    </div>
+
+    <div class="form-field">
+      <label for="newPassword">新密碼 <span class="required">*</span></label>
+      <p-password
+        inputId="newPassword"
+        formControlName="newPassword"
+        [feedback]="false"
+        [toggleMask]="true"
+        autocomplete="new-password"
+        styleClass="w-full"
+        [inputStyle]="{ width: '100%' }"
+      />
+      @if (showPasswordError('newPassword', 'required')) {
+        <small class="error">新密碼為必填</small>
+      }
+      @if (showPasswordError('newPassword', 'complexity')) {
+        <small class="error complexity-error">{{ complexityMessage }}</small>
+      } @else {
+        <small class="hint">{{ complexityMessage }}</small>
+      }
+    </div>
+
+    <div class="form-field">
+      <label for="confirmNewPassword">確認新密碼 <span class="required">*</span></label>
+      <p-password
+        inputId="confirmNewPassword"
+        formControlName="confirmNewPassword"
+        [feedback]="false"
+        [toggleMask]="true"
+        autocomplete="new-password"
+        styleClass="w-full"
+        [inputStyle]="{ width: '100%' }"
+      />
+      @if (showPasswordError('confirmNewPassword', 'required')) {
+        <small class="error">確認新密碼為必填</small>
+      }
+      @if (showMismatch()) {
+        <small class="error mismatch-error">新密碼與確認新密碼不一致</small>
+      }
+    </div>
+  </form>
+}

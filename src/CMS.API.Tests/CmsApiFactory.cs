@@ -1,3 +1,5 @@
+using System.Net.Http.Headers;
+using CMS.API.Infrastructure;
 using CMS.API.Repositories;
 using CMS.API.Tests.Fakes;
 using Microsoft.AspNetCore.Hosting;
@@ -7,9 +9,39 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace CMS.API.Tests;
 
-/// <summary>Hosts the real API pipeline in memory with the repositories swapped for in-memory fakes.</summary>
+/// <summary>
+/// Hosts the real API pipeline in memory with the repositories swapped for in-memory fakes.
+/// Clients from <see cref="WebApplicationFactory{TEntryPoint}.CreateClient()"/> are signed in as
+/// <see cref="TestUserId"/> with the Admin role (a valid Bearer token), because every controller except Auth
+/// requires authentication and the Admin pages require the Admin role. Use <see cref="CreateAnonymousClient"/>
+/// for requests without a token, and <see cref="CreateAccessToken"/> for other users / roles.
+/// </summary>
 public class CmsApiFactory : WebApplicationFactory<Program>
 {
+    public const string TestUserId = "tester@example.com";
+
+    /// <summary>A client with no Authorization header.</summary>
+    public HttpClient CreateAnonymousClient()
+    {
+        var client = CreateClient();
+        client.DefaultRequestHeaders.Authorization = null;
+        return client;
+    }
+
+    /// <summary>A token signed with the current SysConfig key, exactly as AuthController issues it.</summary>
+    public string CreateAccessToken(string userId = TestUserId, string userName = "Tester", params string[] roleIds) =>
+        new JwtTokenService(Services.GetRequiredService<ISysConfigRepository>())
+            .CreateAccessTokenAsync(userId, userName, roleIds)
+            .GetAwaiter()
+            .GetResult();
+
+    protected override void ConfigureClient(HttpClient client)
+    {
+        base.ConfigureClient(client);
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", CreateAccessToken(TestUserId, "Tester", AuthRoles.Admin));
+    }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.ConfigureServices(services =>
@@ -43,6 +75,9 @@ public class CmsApiFactory : WebApplicationFactory<Program>
 
             services.RemoveAll<IFeaturedPromoItemRepository>();
             services.AddSingleton<IFeaturedPromoItemRepository, FakeFeaturedPromoItemRepository>();
+
+            services.RemoveAll<IAuthRepository>();
+            services.AddSingleton<IAuthRepository, FakeAuthRepository>();
         });
     }
 }
