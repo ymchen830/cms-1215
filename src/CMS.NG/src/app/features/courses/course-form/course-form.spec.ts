@@ -85,6 +85,21 @@ describe('CourseForm', () => {
     fixture.detectChanges();
   };
 
+  const expectStickyToolbar = () => {
+    const toolbar = el().querySelector('.sticky-toolbar') as HTMLElement;
+    expect(toolbar).withContext('toolbar').not.toBeNull();
+    const style = getComputedStyle(toolbar);
+    expect(style.position).toBe('sticky');
+    expect(style.top).toBe('0px');
+    expect(Number(style.zIndex)).toBeGreaterThan(0);
+    expect(toolbar.querySelector('.cancel-btn')).withContext('cancel').not.toBeNull();
+    expect(toolbar.querySelector('.save-btn')).withContext('save').not.toBeNull();
+    expect(toolbar.querySelector('.cancel-btn')?.textContent).toContain('取消');
+    expect(toolbar.querySelector('.save-btn')?.textContent).toContain('儲存');
+    // toolbar is outside the cards, so only the form body scrolls beneath it
+    expect(toolbar.closest('.card')).toBeNull();
+  };
+
   const submit = () => {
     (el().querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
     fixture.detectChanges();
@@ -235,6 +250,10 @@ describe('CourseForm', () => {
       expect(component.saving()).toBeFalse();
     });
 
+    it('renders a sticky action toolbar with Save and Cancel', () => {
+      expectStickyToolbar();
+    });
+
     it('cancel returns to the list', () => {
       component.cancel();
 
@@ -301,6 +320,12 @@ describe('CourseForm', () => {
 
       expect(el().querySelector('.load-error')?.textContent).toContain('無法載入資料');
       expect(el().querySelector('.save-btn')).toBeNull();
+    });
+
+    it('renders a sticky action toolbar with Save and Cancel', async () => {
+      await create('1');
+
+      expectStickyToolbar();
     });
 
     it('cancel returns to the detail page', async () => {

@@ -1,3 +1,11 @@
+/* Pin the Save/Cancel toolbar to the top of the content region while the form scrolls.
+   The page scrolls with the window, so sticky stays inside .content (beside the sidebar). */
+.sticky-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
 .load-error {
   color: var(--app-text-muted);
 }

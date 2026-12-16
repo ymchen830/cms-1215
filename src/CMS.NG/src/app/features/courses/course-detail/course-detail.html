@@ -51,6 +51,17 @@
       <dt>允許重聽</dt>
       <dd data-field="canRepeat"><p-tag [value]="c.canRepeat ? '是' : '否'" [severity]="c.canRepeat ? 'success' : 'secondary'" /></dd>
 
+      <dt>QR Code</dt>
+      <dd class="qr" data-field="qrCode">
+        @if (qrDataUrl(); as qr) {
+          <figure>
+            <figcaption class="qr-title">{{ c.courseId }}</figcaption>
+            <img class="qr-image" [src]="qr" [alt]="c.courseId" [title]="c.courseId" />
+          </figure>
+          <p-button class="qr-download-btn" icon="pi pi-download" label="下載 QR Code" severity="secondary" (onClick)="downloadQr()" />
+        }
+      </dd>
+
     </dl>
   </div>
 

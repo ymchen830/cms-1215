@@ -1,5 +1,93 @@
 <p-confirmdialog />
 
+<!-- Inline editors (double-click a cell). Blur / pick commits, Enter blurs, Escape cancels. -->
+<ng-template #errorMessage>
+  @if (editError()) {
+    <small class="cell-error" role="alert">{{ editError() }}</small>
+  }
+</ng-template>
+
+<ng-template #textEditor>
+  <input
+    pInputText
+    fluid
+    class="cell-input"
+    [ngModel]="draft"
+    (ngModelChange)="draft = $event"
+    [invalid]="!!editError()"
+    (blur)="commitEdit()"
+    (keydown.enter)="$any($event.target).blur()"
+    (keydown.escape)="cancelEdit()"
+  />
+  <ng-container *ngTemplateOutlet="errorMessage" />
+</ng-template>
+
+<ng-template #numberEditor let-digits>
+  <p-inputnumber
+    fluid
+    class="cell-input"
+    [ngModel]="draft"
+    (ngModelChange)="draft = $event"
+    [useGrouping]="false"
+    [minFractionDigits]="0"
+    [maxFractionDigits]="digits"
+    [invalid]="!!editError()"
+    (onBlur)="commitEdit()"
+    (keydown.enter)="$any($event.target).blur()"
+    (keydown.escape)="cancelEdit()"
+  />
+  <ng-container *ngTemplateOutlet="errorMessage" />
+</ng-template>
+
+<ng-template #dateEditor>
+  <p-datepicker
+    #dp
+    fluid
+    class="cell-input"
+    appendTo="body"
+    dateFormat="yy-mm-dd"
+    [ngModel]="draft"
+    (ngModelChange)="draft = $event"
+    [invalid]="!!editError()"
+    (onBlur)="dp.overlayVisible || commitEdit()"
+    (onSelect)="commitEdit()"
+    (onClose)="commitEdit()"
+    (keydown.escape)="cancelEdit()"
+  />
+  <ng-container *ngTemplateOutlet="errorMessage" />
+</ng-template>
+
+<ng-template #statusEditor>
+  <p-select
+    #status
+    fluid
+    class="cell-input"
+    appendTo="body"
+    optionLabel="label"
+    optionValue="pkid"
+    [options]="publishStatusOptions"
+    [ngModel]="draft"
+    (ngModelChange)="draft = $event"
+    [invalid]="!!editError()"
+    (onChange)="commitEdit()"
+    (onBlur)="status.overlayVisible || commitEdit()"
+    (onHide)="commitEdit()"
+    (keydown.escape)="cancelEdit()"
+  />
+  <ng-container *ngTemplateOutlet="errorMessage" />
+</ng-template>
+
+<ng-template #checkEditor>
+  <p-checkbox
+    [binary]="true"
+    [ngModel]="draft"
+    (ngModelChange)="draft = $event"
+    (onChange)="commitEdit()"
+    (onBlur)="commitEdit()"
+    (keydown.escape)="cancelEdit()"
+  />
+</ng-template>
+
 <div class="page-header">
   <h1>課程 Course <span class="subtitle">課程主檔</span></h1>
   <div class="actions">
@@ -57,22 +145,130 @@
     </ng-template>
 
     <ng-template #body let-course>
-      <tr class="course-row">
+      <tr class="course-row" [class.row-saving]="isSaving(course)">
         <td>{{ course.pkid }}</td>
-        <td>{{ course.displayOrder }}</td>
-        <td>{{ course.courseId }}</td>
-        <td>{{ course.prodCourseId }}</td>
-        <td>{{ course.title }}</td>
+        <td
+          class="editable"
+          [class.cell-editing]="isEditing(course, 'displayOrder')"
+          (dblclick)="startEdit(course, 'displayOrder')"
+        >
+          @if (isEditing(course, 'displayOrder')) {
+            <ng-container *ngTemplateOutlet="numberEditor; context: { $implicit: 0 }" />
+          } @else {
+            {{ course.displayOrder }}
+          }
+        </td>
+        <td
+          class="editable"
+          [class.cell-editing]="isEditing(course, 'courseId')"
+          (dblclick)="startEdit(course, 'courseId')"
+        >
+          @if (isEditing(course, 'courseId')) {
+            <ng-container *ngTemplateOutlet="textEditor" />
+          } @else {
+            {{ course.courseId }}
+          }
+        </td>
+        <td
+          class="editable"
+          [class.cell-editing]="isEditing(course, 'prodCourseId')"
+          (dblclick)="startEdit(course, 'prodCourseId')"
+        >
+          @if (isEditing(course, 'prodCourseId')) {
+            <ng-container *ngTemplateOutlet="textEditor" />
+          } @else {
+            {{ course.prodCourseId }}
+          }
+        </td>
+        <td
+          class="editable"
+          [class.cell-editing]="isEditing(course, 'title')"
+          (dblclick)="startEdit(course, 'title')"
+        >
+          @if (isEditing(course, 'title')) {
+            <ng-container *ngTemplateOutlet="textEditor" />
+          } @else {
+            {{ course.title }}
+          }
+        </td>
         <td>{{ course.partner.name }}</td>
         <td>{{ course.courseGroup?.description }}</td>
-        <td>{{ course.publishStatus.description }}</td>
-        <td class="col-date">{{ course.scheduleOn }}</td>
-        <td class="col-date">{{ course.scheduleOff }}</td>
-        <td class="col-num">{{ course.hour }}</td>
-        <td class="col-num">{{ course.listPrice | number: '1.0-0' }}</td>
-        <td class="col-num">{{ course.learningCredit | number: '1.1-1' }}</td>
-        <td class="col-center">
-          <p-tag [value]="course.canRepeat ? '是' : '否'" [severity]="course.canRepeat ? 'success' : 'secondary'" />
+        <td
+          class="editable"
+          [class.cell-editing]="isEditing(course, 'publishStatus')"
+          (dblclick)="startEdit(course, 'publishStatus')"
+        >
+          @if (isEditing(course, 'publishStatus')) {
+            <ng-container *ngTemplateOutlet="statusEditor" />
+          } @else {
+            {{ course.publishStatus.description }}
+          }
+        </td>
+        <td
+          class="editable col-date"
+          [class.cell-editing]="isEditing(course, 'scheduleOn')"
+          (dblclick)="startEdit(course, 'scheduleOn')"
+        >
+          @if (isEditing(course, 'scheduleOn')) {
+            <ng-container *ngTemplateOutlet="dateEditor" />
+          } @else {
+            {{ course.scheduleOn }}
+          }
+        </td>
+        <td
+          class="editable col-date"
+          [class.cell-editing]="isEditing(course, 'scheduleOff')"
+          (dblclick)="startEdit(course, 'scheduleOff')"
+        >
+          @if (isEditing(course, 'scheduleOff')) {
+            <ng-container *ngTemplateOutlet="dateEditor" />
+          } @else {
+            {{ course.scheduleOff }}
+          }
+        </td>
+        <td
+          class="editable col-num"
+          [class.cell-editing]="isEditing(course, 'hour')"
+          (dblclick)="startEdit(course, 'hour')"
+        >
+          @if (isEditing(course, 'hour')) {
+            <ng-container *ngTemplateOutlet="numberEditor; context: { $implicit: 0 }" />
+          } @else {
+            {{ course.hour }}
+          }
+        </td>
+        <td
+          class="editable col-num"
+          [class.cell-editing]="isEditing(course, 'listPrice')"
+          (dblclick)="startEdit(course, 'listPrice')"
+        >
+          @if (isEditing(course, 'listPrice')) {
+            <ng-container *ngTemplateOutlet="numberEditor; context: { $implicit: 2 }" />
+          } @else {
+            {{ course.listPrice | number: '1.0-0' }}
+          }
+        </td>
+        <td
+          class="editable col-num"
+          [class.cell-editing]="isEditing(course, 'learningCredit')"
+          (dblclick)="startEdit(course, 'learningCredit')"
+        >
+          @if (isEditing(course, 'learningCredit')) {
+            <ng-container *ngTemplateOutlet="numberEditor; context: { $implicit: 1 }" />
+          } @else {
+            {{ course.learningCredit | number: '1.1-1' }}
+          }
+        </td>
+        <td
+          class="editable col-center"
+          [class.cell-editing]="isEditing(course, 'canRepeat')"
+          (dblclick)="startEdit(course, 'canRepeat')"
+        >
+          @if (isEditing(course, 'canRepeat')) {
+            <ng-container *ngTemplateOutlet="checkEditor" />
+          } @else {
+            <p-tag [value]="course.canRepeat ? '是' : '否'" [severity]="course.canRepeat ? 'success' : 'secondary'" />
+          }
         </td>
         <td class="col-actions">
           <p-button

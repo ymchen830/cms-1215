@@ -1,13 +1,16 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DecimalPipe } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, ElementRef, Injector, OnInit, afterNextRender, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
+import { CheckboxModule } from 'primeng/checkbox';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { DatePickerModule } from 'primeng/datepicker';
 import { DrawerModule } from 'primeng/drawer';
+import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
@@ -17,6 +20,16 @@ import { PartnerService } from '../../partners/partner.service';
 import { PublishStatusService } from '../../publish-statuses/publish-status.service';
 import { formatDate, parseDate } from '../course-date';
 import { Course, CourseQuery } from '../course.model';
+import {
+  DraftValue,
+  EditableField,
+  applyDraft,
+  draftOf,
+  isEditableField,
+  isUnchanged,
+  toRequest,
+  validateCourseField,
+} from '../course-inline-edit';
 import { CourseService } from '../course.service';
 
 export const FILTERS_KEY = 'course-list-filters';
@@ -82,7 +95,10 @@ const escapeHtml = (value: string): string =>
   selector: 'app-course-list',
   imports: [
     DecimalPipe,
+    NgTemplateOutlet,
     FormsModule,
+    CheckboxModule,
+    InputNumberModule,
     TableModule,
     ButtonModule,
     DrawerModule,
@@ -105,6 +121,8 @@ export class CourseList implements OnInit {
   private readonly router = inject(Router);
   private readonly messages = inject(MessageService);
   private readonly confirmation = inject(ConfirmationService);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   readonly courses = signal<Course[]>([]);
   readonly loading = signal(false);
@@ -128,6 +146,15 @@ export class CourseList implements OnInit {
   first = 0;
   rows = 20;
   readonly rowsPerPageOptions = [10, 20, 50, 100];
+
+  /** Cell currently open in the editor (double-click), if any. */
+  readonly editing = signal<{ pkid: number; field: EditableField } | null>(null);
+  /** Validation message for the open editor; the cell stays in edit mode while it is set. */
+  readonly editError = signal<string | null>(null);
+  /** Rows whose inline save is in flight. */
+  readonly savingPkids = signal<ReadonlySet<number>>(new Set());
+  /** Value held by the open editor. */
+  draft: DraftValue = null;
 
   get activeFilterCount(): number {
     return Object.values(this.filters).filter((v) => v !== null && v !== undefined && v !== '').length;
@@ -200,6 +227,101 @@ export class CourseList implements OnInit {
     this.first = event.first;
     this.rows = event.rows;
     this.savePage();
+  }
+
+  isEditing(course: Course, field: EditableField): boolean {
+    const current = this.editing();
+    return current?.pkid === course.pkid && current.field === field;
+  }
+
+  isSaving(course: Course): boolean {
+    return this.savingPkids().has(course.pkid);
+  }
+
+  /** Double-click on a cell. Ignores read-only columns, rows being saved, and other cells while an invalid edit is open. */
+  startEdit(course: Course, field: EditableField): void {
+    if (!isEditableField(field) || this.isSaving(course) || this.isEditing(course, field)) {
+      return;
+    }
+    if (this.editing() && this.editError()) {
+      return;
+    }
+    this.draft = draftOf(course, field);
+    this.editError.set(null);
+    this.editing.set({ pkid: course.pkid, field });
+    afterNextRender(
+      () => this.host.nativeElement.querySelector<HTMLElement>('td.cell-editing input, td.cell-editing [role="combobox"]')?.focus(),
+      { injector: this.injector },
+    );
+  }
+
+  /** Editor lost focus (or picked a value): validate, then save through the update endpoint. */
+  commitEdit(): void {
+    const current = this.editing();
+    if (!current) {
+      return;
+    }
+    const row = this.courses().find((c) => c.pkid === current.pkid);
+    if (!row) {
+      this.cancelEdit();
+      return;
+    }
+
+    const error = validateCourseField(current.field, this.draft, row);
+    if (error) {
+      this.editError.set(error);
+      return;
+    }
+    if (isUnchanged(row, current.field, this.draft)) {
+      this.cancelEdit();
+      return;
+    }
+
+    const updated = applyDraft(row, current.field, this.draft, (pkid) =>
+      this.publishStatusOptions.find((o) => o.pkid === pkid)?.label,
+    );
+    this.cancelEdit();
+    this.setSaving(row.pkid, true);
+    this.replaceRow(updated);
+    this.service.update(toRequest(updated)).subscribe({
+      next: (saved) => {
+        this.setSaving(row.pkid, false);
+        this.replaceRow(saved);
+        this.messages.add({ severity: 'success', summary: '儲存成功', detail: `課程 ${saved.pkid} 已更新` });
+      },
+      error: (err: HttpErrorResponse) => {
+        this.setSaving(row.pkid, false);
+        this.replaceRow(row);
+        const detail =
+          err.status === 404 ? '找不到此課程' : err.status === 400 ? '輸入資料有誤' : '無法儲存課程資料';
+        this.messages.add({ severity: 'error', summary: '儲存失敗', detail });
+        if (err.status === 404) {
+          this.load();
+        }
+      },
+    });
+  }
+
+  /** Escape: discard the edit and leave edit mode. */
+  cancelEdit(): void {
+    this.editing.set(null);
+    this.editError.set(null);
+  }
+
+  private replaceRow(course: Course): void {
+    this.courses.update((rows) => rows.map((r) => (r.pkid === course.pkid ? course : r)));
+  }
+
+  private setSaving(pkid: number, saving: boolean): void {
+    this.savingPkids.update((current) => {
+      const next = new Set(current);
+      if (saving) {
+        next.add(pkid);
+      } else {
+        next.delete(pkid);
+      }
+      return next;
+    });
   }
 
   add(): void {

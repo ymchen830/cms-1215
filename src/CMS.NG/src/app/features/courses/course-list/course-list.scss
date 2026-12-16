@@ -46,3 +46,23 @@
   gap: 0.5rem;
   margin-top: 1.5rem;
 }
+
+.editable {
+  cursor: cell;
+}
+
+.cell-editing {
+  vertical-align: top;
+  min-width: 8rem;
+}
+
+.cell-error {
+  display: block;
+  margin-top: 0.25rem;
+  color: var(--p-red-500, #ef4444);
+  white-space: normal;
+}
+
+.row-saving {
+  opacity: 0.6;
+}

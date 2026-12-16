@@ -26,6 +26,23 @@
   }
 }
 
+.qr {
+  figure {
+    margin: 0 0 0.75rem;
+  }
+
+  .qr-title {
+    font-weight: 600;
+    margin-bottom: 0.25rem;
+  }
+
+  .qr-image {
+    display: block;
+    width: 160px;
+    height: 160px;
+  }
+}
+
 .state {
   color: var(--app-text-muted);
 }

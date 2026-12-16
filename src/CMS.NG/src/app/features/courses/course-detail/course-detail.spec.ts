@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
+import jsQR from 'jsqr';
 import { Course } from '../course.model';
 import { CourseService } from '../course.service';
 import { CourseDetail } from './course-detail';
@@ -113,6 +114,62 @@ describe('CourseDetail', () => {
 
     expect(el().querySelector('.not-found')?.textContent).toContain('找不到此課程');
     expect(el().querySelector('.edit-btn')).toBeNull();
+  });
+
+  describe('QR code', () => {
+    const decode = async (src: string): Promise<string | undefined> => {
+      const img = new Image();
+      img.src = src;
+      await img.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width;
+      canvas.height = img.height;
+      const ctx = canvas.getContext('2d')!;
+      ctx.drawImage(img, 0, 0);
+      const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      return jsQR(data.data, data.width, data.height)?.data;
+    };
+
+    const createWithQr = async () => {
+      create();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+
+    it('encodes the course page URL built from pkid and courseId', async () => {
+      await createWithQr();
+
+      const img = el().querySelector('.qr-image') as HTMLImageElement;
+      expect(await decode(img.src)).toBe('https://www.uuu.com.tw/Course/Show/1/AZ-900');
+    });
+
+    it('shows the courseId as the QR code title', async () => {
+      await createWithQr();
+
+      expect(el().querySelector('.qr-title')?.textContent?.trim()).toBe('AZ-900');
+      expect(el().querySelector('.qr-image')?.getAttribute('title')).toBe('AZ-900');
+    });
+
+    it('downloads the QR code as a PNG named after the courseId', async () => {
+      await createWithQr();
+      let anchor: HTMLAnchorElement | undefined;
+      spyOn(HTMLAnchorElement.prototype, 'click').and.callFake(function (this: HTMLAnchorElement) {
+        anchor = this;
+      });
+
+      (el().querySelector('.qr-download-btn button') as HTMLButtonElement).click();
+
+      expect(anchor?.download).toBe('AZ-900.png');
+      expect(anchor?.href.startsWith('data:image/png;base64,')).toBeTrue();
+      expect(await decode(anchor!.href)).toBe('https://www.uuu.com.tw/Course/Show/1/AZ-900');
+    });
+
+    it('shows no QR code when the course is missing', async () => {
+      service.getById.and.returnValue(throwError(() => ({ status: 404 })));
+      await createWithQr();
+
+      expect(el().querySelector('.qr-image')).toBeNull();
+    });
   });
 
   it('navigates to the edit page', () => {
