@@ -131,7 +131,7 @@ public class MenuOrderRepositoryAuditTests
             }
 
             // The set must stay as read until the commit: no insert, delete or move in between.
-            Assert.Contains($"FROM dbo.{table} WITH (UPDLOCK, HOLDLOCK)", sql);
+            Assert.Contains($"FROM dbo.{table} WITH (UPDLOCK, HOLDLOCK", sql);
             Assert.NotNull(cmd.Transaction);
             var result = new DataTable();
             result.Columns.Add("Pkid", typeof(int));

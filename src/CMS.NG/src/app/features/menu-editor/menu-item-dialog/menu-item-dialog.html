@@ -27,26 +27,12 @@
         placeholder="請選擇群組"
         appendTo="body"
       />
-      @if (isMissing('menuGroupPkid')) {
+      @if (isMissing(form.controls.menuGroupPkid)) {
         <small class="error">所屬群組為必填</small>
       }
     </div>
 
-    <div class="form-field">
-      <label for="item-label-zh">中文標籤 <span class="required">*</span></label>
-      <input pInputText id="item-label-zh" formControlName="labelZh" maxlength="100" />
-      @if (isMissing('labelZh')) {
-        <small class="error">中文標籤為必填</small>
-      }
-    </div>
-
-    <div class="form-field">
-      <label for="item-label-en">英文標籤 <span class="required">*</span></label>
-      <input pInputText id="item-label-en" formControlName="labelEn" maxlength="100" />
-      @if (isMissing('labelEn')) {
-        <small class="error">英文標籤為必填</small>
-      }
-    </div>
+    <app-label-fields [controls]="form.controls" idPrefix="item" />
 
     <div class="form-field">
       <label id="item-route-label" for="item-route">頁面路由 <span class="required">*</span></label>
@@ -72,18 +58,12 @@
           <ng-container [ngTemplateOutlet]="pageOption" [ngTemplateOutletContext]="{ $implicit: page }" />
         </ng-template>
       </p-select>
-      @if (isMissing('route')) {
+      @if (isMissing(form.controls.route)) {
         <small class="error">頁面路由為必填</small>
       }
     </div>
 
-    <div class="form-field">
-      <label id="item-icon-label" for="item-icon">圖示 <span class="required">*</span></label>
-      <app-icon-picker [control]="form.controls.icon" inputId="item-icon" labelId="item-icon-label" />
-      @if (isMissing('icon')) {
-        <small class="error">圖示為必填</small>
-      }
-    </div>
+    <app-icon-picker [control]="form.controls.icon" inputId="item-icon" />
 
     <div class="form-field">
       <label for="item-is-active">啟用</label>

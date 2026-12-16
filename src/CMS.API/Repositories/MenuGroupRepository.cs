@@ -10,6 +10,8 @@ public class MenuGroupRepository(IDbConnectionFactory connectionFactory, IRowAud
 {
     private const string TableName = "MenuGroup";
 
+    // Every lookup of the Menu Editor item by Route here is told to use PK_MenuItem. Through UQ_MenuItem_Route it would
+    // lock the index key first and then the row, while saving an item locks the row first: the two could deadlock.
     private const string SelectSql = """
         SELECT g.pkid AS Pkid,
                g.LabelEn,
@@ -18,10 +20,13 @@ public class MenuGroupRepository(IDbConnectionFactory connectionFactory, IRowAud
                g.SortOrder,
                g.IsActive,
                (SELECT COUNT(*) FROM dbo.MenuItem i WHERE i.MenuGroupPkid = g.pkid) AS ItemCount,
-               CAST(CASE WHEN EXISTS (SELECT 1 FROM dbo.MenuItem i WHERE i.MenuGroupPkid = g.pkid AND i.Route = @MenuEditor)
+               CAST(CASE WHEN EXISTS (SELECT 1 FROM dbo.MenuItem i WITH (INDEX(PK_MenuItem))
+                                      WHERE i.MenuGroupPkid = g.pkid AND i.Route = @MenuEditor)
                          THEN 1 ELSE 0 END AS bit) AS IsProtected
         FROM dbo.MenuGroup g
         """;
+
+    private const string SaveSortOrderSql = "UPDATE dbo.MenuGroup SET SortOrder = @SortOrder WHERE pkid = @Pkid;";
 
     public async Task<IEnumerable<MenuGroup>> GetAllAsync()
     {
@@ -56,8 +61,8 @@ public class MenuGroupRepository(IDbConnectionFactory connectionFactory, IRowAud
 
     public async Task<MenuWriteResult> UpdateAsync(MenuGroupRequest request)
     {
-        // The protected group is checked in the same statement, and the Menu Editor item stays locked until the
-        // commit, so the item cannot be moved into the group while the group is being deactivated.
+        // Deactivating checks in the same statement that the Menu Editor item is not in the group. The items read for
+        // that, possibly all of them, stay locked until the commit, so it cannot be moved into the group meanwhile.
         const string sql = """
             UPDATE dbo.MenuGroup
             SET LabelEn = @LabelEn,
@@ -66,7 +71,7 @@ public class MenuGroupRepository(IDbConnectionFactory connectionFactory, IRowAud
                 IsActive = @IsActive
             WHERE pkid = @Pkid
               AND (@IsActive = 1 OR NOT EXISTS (SELECT 1
-                                                FROM dbo.MenuItem i WITH (UPDLOCK, HOLDLOCK)
+                                                FROM dbo.MenuItem i WITH (UPDLOCK, HOLDLOCK, INDEX(PK_MenuItem))
                                                 WHERE i.Route = @MenuEditor AND i.MenuGroupPkid = @Pkid));
             """;
 
@@ -99,7 +104,7 @@ public class MenuGroupRepository(IDbConnectionFactory connectionFactory, IRowAud
         using var connection = connectionFactory.CreateConnection();
         using var transaction = await connection.OpenTransactionAsync();
         var current = await connection.QueryAsync<MenuOrder.Row>(sql, transaction: transaction);
-        if (!await MenuOrder.SaveAsync(transaction, audit, TableName, current, pkids))
+        if (!await MenuOrder.SaveAsync(transaction, audit, TableName, SaveSortOrderSql, current, pkids))
         {
             return false; // disposing the uncommitted transaction rolls it back
         }
@@ -132,8 +137,9 @@ public class MenuGroupRepository(IDbConnectionFactory connectionFactory, IRowAud
     }
 
     /// <summary>
-    /// In a transaction the group is locked until the commit, before any item is: MenuItemRepository locks in the same
-    /// order, so saving a group and moving an item into it wait for each other instead of deadlocking.
+    /// In a transaction the group is locked until the commit. UpdateAsync does this before it locks any item, and
+    /// MenuItemRepository also locks a group before items, so saving a group and moving an item into it wait for each
+    /// other instead of deadlocking.
     /// </summary>
     private static Task<MenuGroup?> GetByIdAsync(IDbConnection connection, IDbTransaction? transaction, int pkid) =>
         connection.QuerySingleOrDefaultAsync<MenuGroup>(

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using CMS.API.Infrastructure;
 
 namespace CMS.API.Models;
 
@@ -31,7 +32,7 @@ public class MenuItemRequest
     /// <summary>PrimeIcons class, e.g. "pi pi-home".</summary>
     [Required]
     [StringLength(50)]
-    [RegularExpression("pi pi-[a-z0-9-]+")]
+    [RegularExpression(IconClass.Pattern)]
     public string Icon { get; set; } = string.Empty;
 
     /// <summary>Nullable so that leaving it out is a 400 instead of silently hiding the item.</summary>

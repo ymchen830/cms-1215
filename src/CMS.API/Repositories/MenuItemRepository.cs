@@ -7,9 +7,11 @@ using Microsoft.Data.SqlClient;
 namespace CMS.API.Repositories;
 
 /// <summary>
-/// Saving an item locks, always in this order: its menu group, the items of that group, the item itself. So the group
-/// cannot be deactivated or deleted halfway, and no other save or reorder can take or renumber the last place meanwhile.
-/// MenuGroupRepository also locks a group before items, so concurrent changes wait for each other instead of deadlocking.
+/// Locks are taken in this order, by whichever method needs them: the menu group an item is saved in, menu items, an
+/// item's grants (dbo.AppRoleMenuItem). Thus the group cannot be deactivated or deleted halfway, and no other save or
+/// reorder can take or renumber the last place meanwhile. MenuGroupRepository (group, then items) and
+/// AppRoleMenuItemRepository (items, then grants) keep to the same order, to wait for each other instead of deadlocking.
+/// The items of a group are found through PK_MenuItem, so that they are locked as rows and by pkid.
 /// </summary>
 public class MenuItemRepository(IDbConnectionFactory connectionFactory, IRowAuditWriter audit) : IMenuItemRepository
 {
@@ -28,6 +30,8 @@ public class MenuItemRepository(IDbConnectionFactory connectionFactory, IRowAudi
                CAST(CASE WHEN i.Route = @MenuEditor THEN 1 ELSE 0 END AS bit) AS IsProtected
         FROM dbo.MenuItem i
         """;
+
+    private const string SaveSortOrderSql = "UPDATE dbo.MenuItem SET SortOrder = @SortOrder WHERE pkid = @Pkid;";
 
     public async Task<IEnumerable<MenuItem>> GetAllAsync()
     {
@@ -101,7 +105,8 @@ public class MenuItemRepository(IDbConnectionFactory connectionFactory, IRowAudi
             return MenuItemWriteResult.GroupNotFound;
         }
 
-        // Before the item, also when it turns out not to move: a reorder locks the whole group from its first item on.
+        // Before the item, also when it turns out not to move: a reorder locks the group's items by pkid, so holding
+        // this one while asking for the others could deadlock with it.
         var lastPlace = await LockLastPlaceAsync(connection, transaction, request);
         var before = await GetByIdAsync(connection, transaction, request.Pkid);
         if (before is null)
@@ -133,17 +138,17 @@ public class MenuItemRepository(IDbConnectionFactory connectionFactory, IRowAudi
     public async Task<bool> ReorderAsync(int menuGroupPkid, IReadOnlyList<int> pkids)
     {
         // Locks the items until the commit, and the gaps between them: none can be added to the group, deleted or
-        // moved meanwhile. The group itself is not locked, so this cannot deadlock with a change of the group.
+        // moved meanwhile. The group itself is not locked, so this never waits for a group while holding items.
         const string sql = """
             SELECT pkid AS Pkid, SortOrder
-            FROM dbo.MenuItem WITH (UPDLOCK, HOLDLOCK)
+            FROM dbo.MenuItem WITH (UPDLOCK, HOLDLOCK, INDEX(PK_MenuItem))
             WHERE MenuGroupPkid = @MenuGroupPkid;
             """;
 
         using var connection = connectionFactory.CreateConnection();
         using var transaction = await connection.OpenTransactionAsync();
         var current = await connection.QueryAsync<MenuOrder.Row>(sql, new { MenuGroupPkid = menuGroupPkid }, transaction);
-        if (!await MenuOrder.SaveAsync(transaction, audit, TableName, current, pkids))
+        if (!await MenuOrder.SaveAsync(transaction, audit, TableName, SaveSortOrderSql, current, pkids))
         {
             return false; // disposing the uncommitted transaction rolls it back
         }
@@ -188,7 +193,7 @@ public class MenuItemRepository(IDbConnectionFactory connectionFactory, IRowAudi
         connection.ExecuteScalarAsync<int>(
             """
             SELECT ISNULL(MAX(m.SortOrder), 0) + 1
-            FROM dbo.MenuItem m WITH (UPDLOCK, HOLDLOCK)
+            FROM dbo.MenuItem m WITH (UPDLOCK, HOLDLOCK, INDEX(PK_MenuItem))
             WHERE m.MenuGroupPkid = @MenuGroupPkid;
             """,
             new { request.MenuGroupPkid }, transaction);

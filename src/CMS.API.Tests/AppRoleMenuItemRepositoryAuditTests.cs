@@ -103,6 +103,41 @@ public class AppRoleMenuItemRepositoryAuditTests
         Assert.Empty(_db.Audit);
     }
 
+    // ---------- Items locked before the grants ----------
+
+    [Fact]
+    public async Task Replace_LocksTheOldAndTheNewItems_ByPkid_BeforeItChangesAnyGrant()
+    {
+        IReadOnlyList<int> lockedBeforeTheChange = [];
+        _db.Before("DELETE FROM dbo.AppRoleMenuItem", () => lockedBeforeTheChange = [.. _db.LockedItems]);
+
+        Assert.Equal(MenuWriteResult.Done, await _repository.ReplaceAsync("User", [8, 5, 7]));
+
+        Assert.Equal([1, 5, 7, 8], lockedBeforeTheChange);
+    }
+
+    [Fact]
+    public async Task Replace_NewItemDeletedBeforeItIsLocked_ReturnsConflict_AndLeavesNoTrace()
+    {
+        _db.Before("FROM dbo.MenuItem", () => _db.DeleteItemElsewhere(7));
+
+        Assert.Equal(MenuWriteResult.Conflict, await _repository.ReplaceAsync("User", [5, 7]));
+
+        Assert.Equal(["Editor:5", "User:1", "User:5"], _db.Grants);
+        Assert.Empty(_db.Audit);
+    }
+
+    [Fact]
+    public async Task Replace_OldItemDeletedBeforeItIsLocked_IsNotRecordedAsAChangeOfTheRole()
+    {
+        _db.Before("FROM dbo.MenuItem", () => _db.DeleteItemElsewhere(1));
+
+        Assert.Equal(MenuWriteResult.Done, await _repository.ReplaceAsync("User", [5]));
+
+        Assert.Equal(["Editor:5", "User:5"], _db.Grants);
+        Assert.Empty(_db.Audit);
+    }
+
     // ---------- Refused by the database ----------
 
     [Fact]
@@ -131,6 +166,9 @@ public class AppRoleMenuItemRepositoryAuditTests
     {
         private static readonly (int Pkid, string RoleId)[] Roles = [(1, "Admin"), (2, "User"), (3, "Editor")];
         private readonly HashSet<int> _items = [1, 5, 7, 8];
+
+        /// <summary>Items in the order they were locked.</summary>
+        public List<int> LockedItems { get; } = [];
 
         /// <summary>Committed rows only, as "RoleId:MenuItemPkid", sorted.</summary>
         public List<string> Grants =>
@@ -166,6 +204,22 @@ public class AppRoleMenuItemRepositoryAuditTests
             if (sql.Contains("DELETE FROM dbo.AppRoleMenuItem"))
             {
                 return Rows.RemoveAll(g => SameKey(g.RoleId, (string)cmd.Param("RoleId")!));
+            }
+
+            if (sql.Contains("FROM dbo.MenuItem"))
+            {
+                Assert.Contains("WITH (UPDLOCK, INDEX(PK_MenuItem))", sql);
+                Assert.NotNull(cmd.Transaction);
+                var pkid = (int)cmd.Param("Pkid")!;
+                var table = new DataTable();
+                table.Columns.Add("Pkid", typeof(int));
+                if (_items.Contains(pkid))
+                {
+                    LockedItems.Add(pkid);
+                    table.Rows.Add(pkid);
+                }
+
+                return table;
             }
 
             if (sql.Contains("FROM dbo.AppRoleMenuItem"))

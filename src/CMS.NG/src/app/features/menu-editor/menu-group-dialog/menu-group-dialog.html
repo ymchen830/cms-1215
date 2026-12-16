@@ -10,29 +10,9 @@
   (visibleChange)="close()"
 >
   <form [formGroup]="form" (ngSubmit)="save()" novalidate>
-    <div class="form-field">
-      <label for="group-label-zh">中文標籤 <span class="required">*</span></label>
-      <input pInputText id="group-label-zh" formControlName="labelZh" maxlength="100" />
-      @if (isMissing('labelZh')) {
-        <small class="error">中文標籤為必填</small>
-      }
-    </div>
+    <app-label-fields [controls]="form.controls" idPrefix="group" />
 
-    <div class="form-field">
-      <label for="group-label-en">英文標籤 <span class="required">*</span></label>
-      <input pInputText id="group-label-en" formControlName="labelEn" maxlength="100" />
-      @if (isMissing('labelEn')) {
-        <small class="error">英文標籤為必填</small>
-      }
-    </div>
-
-    <div class="form-field">
-      <label id="group-icon-label" for="group-icon">圖示 <span class="required">*</span></label>
-      <app-icon-picker [control]="form.controls.icon" inputId="group-icon" labelId="group-icon-label" />
-      @if (isMissing('icon')) {
-        <small class="error">圖示為必填</small>
-      }
-    </div>
+    <app-icon-picker [control]="form.controls.icon" inputId="group-icon" />
 
     <div class="form-field">
       <label for="group-is-active">啟用</label>

@@ -6,6 +6,10 @@ using Microsoft.Data.SqlClient;
 
 namespace CMS.API.Repositories;
 
+/// <summary>
+/// Saving a role's authorization locks, in this order: the role, the menu items involved, the role's grants.
+/// MenuItemRepository also locks an item before its grants, so the two wait for each other instead of deadlocking.
+/// </summary>
 public class AppRoleMenuItemRepository(IDbConnectionFactory connectionFactory, IRowAuditWriter audit) : IAppRoleMenuItemRepository
 {
     /// <summary>A role's authorization is part of the role, so its changes go into the history of the AppRole row.</summary>
@@ -39,6 +43,16 @@ public class AppRoleMenuItemRepository(IDbConnectionFactory connectionFactory, I
             return MenuWriteResult.NotFound; // disposing the uncommitted transaction rolls it back
         }
 
+        // Before any grant is changed. The grants were read without keeping a lock on them.
+        var existing = await LockItemsAsync(connection, transaction, before.MenuItemPkids.Union(menuItemPkids));
+        if (!existing.IsSupersetOf(menuItemPkids))
+        {
+            return MenuWriteResult.Conflict;
+        }
+
+        // An item deleted since the grants were read took its grant along: not a change made here.
+        before.MenuItemPkids = before.MenuItemPkids.Where(existing.Contains).ToList();
+
         // Duplicates and order are not changes. Use the stored RoleId, which may differ in case from the argument.
         var after = new MenuAuthorization
         {
@@ -65,7 +79,7 @@ public class AppRoleMenuItemRepository(IDbConnectionFactory connectionFactory, I
             }
             catch (SqlException ex) when (ex.Number == SqlErrors.ForeignKeyViolation)
             {
-                // FK_AppRoleMenuItem_MenuItem: an item is gone. It cannot be the role, which is locked since it was read.
+                // FK_AppRoleMenuItem_MenuItem or FK_AppRoleMenuItem_AppRole. Not expected: both rows are locked by now.
                 return MenuWriteResult.Conflict;
             }
         }
@@ -73,6 +87,27 @@ public class AppRoleMenuItemRepository(IDbConnectionFactory connectionFactory, I
         await audit.LogUpdateAsync(transaction, AuditTableName, before, after);
         transaction.Commit();
         return MenuWriteResult.Done;
+    }
+
+    /// <summary>
+    /// Locks the items until the commit and returns the ones that exist. One statement for each, so that they are
+    /// locked by pkid whatever the query plan; MenuItemRepository locks the items of a group in that order too.
+    /// </summary>
+    private static async Task<HashSet<int>> LockItemsAsync(
+        IDbConnection connection, IDbTransaction transaction, IEnumerable<int> pkids)
+    {
+        var existing = new HashSet<int>();
+        foreach (var pkid in pkids.Order())
+        {
+            if (await connection.QuerySingleOrDefaultAsync<int?>(
+                    "SELECT i.pkid AS Pkid FROM dbo.MenuItem i WITH (UPDLOCK, INDEX(PK_MenuItem)) WHERE i.pkid = @Pkid",
+                    new { Pkid = pkid }, transaction) is not null)
+            {
+                existing.Add(pkid);
+            }
+        }
+
+        return existing;
     }
 
     private static async Task<MenuAuthorization?> GetByRoleIdAsync(

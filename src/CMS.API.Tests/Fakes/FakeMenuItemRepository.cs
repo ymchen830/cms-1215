@@ -36,6 +36,16 @@ public class FakeMenuItemRepository(FakeMenuStore store) : IMenuItemRepository
         return Task.FromResult(MenuItemWriteResult.Done);
     }
 
+    public Task<bool> ReorderAsync(int menuGroupPkid, IReadOnlyList<int> pkids)
+    {
+        store.RunBeforeWrite();
+        var rows = store.Items.Where(i => i.MenuGroupPkid == menuGroupPkid).ToList();
+        if (!rows.Select(i => i.Pkid).Order().SequenceEqual(pkids.Order())) return Task.FromResult(false);
+
+        rows.ForEach(i => i.SortOrder = pkids.ToList().IndexOf(i.Pkid) + 1);
+        return Task.FromResult(true);
+    }
+
     public Task<MenuItemWriteResult> DeleteAsync(int pkid)
     {
         store.RunBeforeWrite();
@@ -74,16 +84,6 @@ public class FakeMenuItemRepository(FakeMenuStore store) : IMenuItemRepository
         row.Route = request.Route;
         row.Icon = request.Icon;
         row.IsActive = request.IsActive!.Value;
-    }
-
-    public Task<bool> ReorderAsync(int menuGroupPkid, IReadOnlyList<int> pkids)
-    {
-        store.RunBeforeWrite();
-        var rows = store.Items.Where(i => i.MenuGroupPkid == menuGroupPkid).ToList();
-        if (!rows.Select(i => i.Pkid).Order().SequenceEqual(pkids.Order())) return Task.FromResult(false);
-
-        rows.ForEach(i => i.SortOrder = pkids.ToList().IndexOf(i.Pkid) + 1);
-        return Task.FromResult(true);
     }
 
     /// <summary>A copy of the row with its calculated columns, like the repository's SELECT.</summary>

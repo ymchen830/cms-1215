@@ -15,10 +15,11 @@ internal static class MenuOrder
     /// <summary>
     /// Numbers the rows 1..n in the order given, with an audit row for each whose SortOrder changes. False, with
     /// nothing changed: pkids is not exactly the current set. The caller must have locked that set in this
-    /// transaction, and commits it.
+    /// transaction, and commits it. updateSql sets the @SortOrder of the row @Pkid in the caller's table.
     /// </summary>
     public static async Task<bool> SaveAsync(
-        IDbTransaction transaction, IRowAuditWriter audit, string tableName, IEnumerable<Row> current, IReadOnlyList<int> pkids)
+        IDbTransaction transaction, IRowAuditWriter audit, string tableName, string updateSql,
+        IEnumerable<Row> current, IReadOnlyList<int> pkids)
     {
         var rows = current.ToDictionary(r => r.Pkid);
         if (pkids.Count != rows.Count || !rows.Keys.ToHashSet().SetEquals(pkids))
@@ -32,8 +33,7 @@ internal static class MenuOrder
             var after = before with { SortOrder = i + 1 };
             if (after != before)
             {
-                await transaction.Connection!.ExecuteAsync(
-                    $"UPDATE dbo.{tableName} SET SortOrder = @SortOrder WHERE pkid = @Pkid;", after, transaction);
+                await transaction.Connection!.ExecuteAsync(updateSql, after, transaction);
                 await audit.LogUpdateAsync(transaction, tableName, before, after);
             }
         }

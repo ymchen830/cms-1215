@@ -35,7 +35,7 @@
                 [name]="'群組 ' + menuLabel(node.group)"
                 [first]="$first"
                 [last]="$last"
-                (moved)="move(null, node.group.pkid, $event)"
+                (moved)="moveGroup(node.group, $event)"
               />
               <p-button
                 class="add-item-btn"
@@ -82,7 +82,7 @@
                       [name]="'項目 ' + menuLabel(item)"
                       [first]="$first"
                       [last]="$last"
-                      (moved)="move(node.group.pkid, item.pkid, $event)"
+                      (moved)="moveItem(item, $event)"
                     />
                     <p-button
                       class="edit-btn"
@@ -132,8 +132,8 @@
   <app-menu-item-dialog
     [item]="dialog.item"
     [groupPkid]="dialog.groupPkid"
-    [groups]="groups()"
-    [items]="items()"
+    [groups]="menu().groups"
+    [items]="menu().items"
     (saved)="onItemSaved($event)"
     (closed)="itemDialog.set(null)"
     (outdated)="load()"

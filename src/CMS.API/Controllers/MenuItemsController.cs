@@ -13,7 +13,6 @@ namespace CMS.API.Controllers;
 public class MenuItemsController(IMenuItemRepository repository, IMenuGroupRepository groups) : ControllerBase
 {
     private const string RouteInUseMessage = "此頁面已在選單中";
-    private const string ProtectedMessage = "「選單編輯」是管理選單的唯一入口，不能停用或刪除";
     private const string OutdatedOrderMessage = "此群組的項目已有變動，請重新整理後再調整順序";
 
     /// <summary>The items of every menu group, by SortOrder then pkid, inactive ones included.</summary>
@@ -76,6 +75,15 @@ public class MenuItemsController(IMenuItemRepository repository, IMenuGroupRepos
             : Refusal(result, request);
     }
 
+    /// <summary>Save the order of the items in one group. The list must hold every current item of the group exactly once.</summary>
+    [HttpPut("order")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> Reorder([FromBody] MenuItemOrderRequest request) =>
+        await repository.ReorderAsync(request.MenuGroupPkid!.Value, request.Pkids!)
+            ? NoContent()
+            : BadRequest(new { message = OutdatedOrderMessage });
+
     /// <summary>Delete an item, along with the roles' authorizations for it. Rejected for the Menu Editor item.</summary>
     [HttpDelete("{id:int}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -91,14 +99,14 @@ public class MenuItemsController(IMenuItemRepository repository, IMenuGroupRepos
 
         if (item.IsProtected)
         {
-            return Conflict(new { message = ProtectedMessage });
+            return Conflict(new { message = MenuEditorProtection.RefusedMessage });
         }
 
         // The repository checks again while deleting: the item may have been given the Menu Editor's route since.
         return await repository.DeleteAsync(id) switch
         {
             MenuItemWriteResult.NotFound => NotFound(),
-            MenuItemWriteResult.Protected => Conflict(new { message = ProtectedMessage }),
+            MenuItemWriteResult.Protected => Conflict(new { message = MenuEditorProtection.RefusedMessage }),
             _ => NoContent(),
         };
     }
@@ -135,18 +143,9 @@ public class MenuItemsController(IMenuItemRepository repository, IMenuGroupRepos
             case MenuItemWriteResult.RouteInUse:
                 return Conflict(new { message = RouteInUseMessage });
             case MenuItemWriteResult.Protected:
-                return Conflict(new { message = ProtectedMessage });
+                return Conflict(new { message = MenuEditorProtection.RefusedMessage });
             default:
                 throw new ArgumentOutOfRangeException(nameof(result), result, null);
         }
     }
-
-    /// <summary>Save the order of the items in one group. The list must hold every current item of the group exactly once.</summary>
-    [HttpPut("order")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> Reorder([FromBody] MenuItemOrderRequest request) =>
-        await repository.ReorderAsync(request.MenuGroupPkid!.Value, request.Pkids!)
-            ? NoContent()
-            : BadRequest(new { message = OutdatedOrderMessage });
 }

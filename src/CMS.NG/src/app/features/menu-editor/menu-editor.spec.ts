@@ -1,48 +1,22 @@
-import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController } from '@angular/common/http/testing';
 import { Component, NgZone } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { provideRouter } from '@angular/router';
 import { environment } from '@env/environment';
 import { MessageService } from 'primeng/api';
 import { adminGuard } from '../../core/auth/admin.guard';
-import { storeTestProfile } from '../../core/auth/auth.testing';
-import { MenuGroup } from '../../core/menu/menu-group.model';
-import { MenuItem } from '../../core/menu/menu-item.model';
 import { MenuEditor } from './menu-editor';
-
-const GROUPS_URL = `${environment.apiUrl}/menuGroups`;
-const ITEMS_URL = `${environment.apiUrl}/menuItems`;
-const SIDEBAR_URL = `${environment.apiUrl}/menus/mine`;
+import {
+  GROUPS_URL,
+  ITEMS_URL,
+  SIDEBAR_URL,
+  answerMenu,
+  setUpMenuEditor,
+  testGroup as group,
+  testItem as item,
+} from './menu-editor.testing';
 
 @Component({ template: '' })
 class PageStub {}
-
-const group = (pkid: number, labelZh: string, labelEn: string, overrides: Partial<MenuGroup> = {}): MenuGroup => ({
-  pkid,
-  labelZh,
-  labelEn,
-  icon: 'pi pi-book',
-  sortOrder: pkid,
-  isActive: true,
-  itemCount: 0,
-  isProtected: false,
-  ...overrides,
-});
-const item = (pkid: number, menuGroupPkid: number, labelZh: string, labelEn: string, route: string, overrides: Partial<MenuItem> = {}): MenuItem => ({
-  pkid,
-  menuGroupPkid,
-  labelZh,
-  labelEn,
-  route,
-  icon: 'pi pi-star',
-  sortOrder: pkid,
-  isActive: true,
-  authorizedRoleCount: 1,
-  isProtected: false,
-  ...overrides,
-});
 
 // Both lists as the API returns them: in display order, inactive rows included.
 const GROUPS = [
@@ -75,11 +49,7 @@ describe('MenuEditor', () => {
     });
 
   const answerTree = (groups = GROUPS, items = ITEMS) => {
-    http.expectOne({ method: 'GET', url: GROUPS_URL }).flush(groups);
-    // After a failed load the other request is left behind, cancelled.
-    const itemRequests = http.match({ method: 'GET', url: ITEMS_URL }).filter((r) => !r.cancelled);
-    expect(itemRequests.length).toBe(1);
-    itemRequests[0].flush(items);
+    answerMenu(http, groups, items);
     fixture.detectChanges();
   };
   const start = () => {
@@ -88,27 +58,15 @@ describe('MenuEditor', () => {
   };
 
   beforeEach(async () => {
-    sessionStorage.clear();
-    storeTestProfile(['Admin']);
     messages = jasmine.createSpyObj<MessageService>('MessageService', ['add']);
-    await TestBed.configureTestingModule({
-      imports: [MenuEditor],
-      providers: [
-        provideRouter([
-          { path: 'courses', component: PageStub },
-          { path: 'partners', component: PageStub },
-          { path: 'menu-editor', component: PageStub },
-          // Not in the menu yet:
-          { path: 'reports', component: PageStub },
-          { path: 'app-users', canActivate: [adminGuard], component: PageStub },
-        ]),
-        provideNoopAnimations(),
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        { provide: MessageService, useValue: messages },
-      ],
-    }).compileComponents();
-    http = TestBed.inject(HttpTestingController);
+    http = await setUpMenuEditor(messages, [
+      { path: 'courses', component: PageStub },
+      { path: 'partners', component: PageStub },
+      { path: 'menu-editor', component: PageStub },
+      // Not in the menu yet:
+      { path: 'reports', component: PageStub },
+      { path: 'app-users', canActivate: [adminGuard], component: PageStub },
+    ]);
   });
 
   afterEach(async () => {
@@ -189,7 +147,17 @@ describe('MenuEditor', () => {
     field(label).dispatchEvent(new Event('input'));
   };
   const submit = () => click(dialog(), '.save-btn');
+  /**
+   * Call before opening a dropdown. Opening focuses the field, which scrolls a dialog that is higher than the window,
+   * and PrimeNG closes the dropdown on that scroll event. So scroll there first, and let the event pass.
+   */
+  const scrollTo = async (label: string) => {
+    field(label).focus();
+    field(label).scrollIntoView({ block: 'nearest' });
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+  };
   const openIcons = async () => {
+    await scrollTo('圖示');
     field('圖示').click();
     fixture.detectChanges();
     await fixture.whenStable();
@@ -485,6 +453,46 @@ describe('MenuEditor', () => {
     expect(messages.add).toHaveBeenCalledWith(jasmine.objectContaining({ severity: 'success' }));
   });
 
+  it('takes a deleted group off the screen at once, also when the reload fails', async () => {
+    startLoaded();
+    click(row('封存 Archive'), '.delete-btn');
+    await settle();
+    answerConfirm('accept');
+    http.expectOne({ method: 'DELETE', url: `${GROUPS_URL}/4` }).flush(null, { status: 204, statusText: 'No Content' });
+    fixture.detectChanges();
+    expect(tree().at(-1)).toBe('- 選單編輯 Menu Editor /menu-editor [尚未授權]');
+
+    http.expectOne({ method: 'GET', url: GROUPS_URL }).error(new ProgressEvent('error'));
+    fixture.detectChanges();
+    expect(tree().at(-1)).toBe('- 選單編輯 Menu Editor /menu-editor [尚未授權]');
+  });
+
+  it('leaves a deleted group out of the orders saved after it, before the reload is done', async () => {
+    const orderRequest = () => http.expectOne({ method: 'PUT', url: `${GROUPS_URL}/order` });
+    const press = (label: string, direction: string) => {
+      (row(label).querySelector(`button[aria-label^="${direction}"]`) as HTMLButtonElement).click();
+      fixture.detectChanges();
+    };
+    startLoaded();
+    press('課程管理 Course', '下移');
+    press('課程管理 Course', '下移'); // waits for the first one
+    const first = orderRequest();
+    expect(first.request.body).toEqual({ pkids: [2, 3, 4] });
+
+    click(row('封存 Archive'), '.delete-btn');
+    await settle();
+    answerConfirm('accept');
+    http.expectOne({ method: 'DELETE', url: `${GROUPS_URL}/4` }).flush(null, { status: 204, statusText: 'No Content' });
+    first.flush(null, { status: 204, statusText: 'No Content' });
+    const waiting = orderRequest();
+    expect(waiting.request.body).toEqual({ pkids: [2, 3] });
+    waiting.flush(null, { status: 204, statusText: 'No Content' });
+    fixture.detectChanges();
+
+    press('課程管理 Course', '上移');
+    expect(orderRequest().request.body).toEqual({ pkids: [3, 2] });
+  });
+
   it('reloads the sidebar when the user has left the page before the delete is answered', async () => {
     startLoaded();
     click(row('封存 Archive'), '.delete-btn');
@@ -532,6 +540,7 @@ describe('MenuEditor', () => {
   };
   /** Opens or closes a dropdown of the dialog. */
   const toggle = async (label: string) => {
+    await scrollTo(label);
     field(label).click();
     fixture.detectChanges();
     await fixture.whenStable();

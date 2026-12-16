@@ -228,7 +228,7 @@ public class MenuItemRepositoryAuditTests
 
             if (sql.Contains("ISNULL(MAX(m.SortOrder), 0) + 1"))
             {
-                Assert.Contains("FROM dbo.MenuItem m WITH (UPDLOCK, HOLDLOCK)", sql); // still the last place if a reorder runs
+                Assert.Contains("FROM dbo.MenuItem m WITH (UPDLOCK, HOLDLOCK, INDEX(PK_MenuItem))", sql); // still the last place if a reorder runs
                 var group = (int)cmd.Param("MenuGroupPkid")!;
                 return Rows.Where(i => i.MenuGroupPkid == group).Select(i => i.SortOrder).DefaultIfEmpty().Max() + 1;
             }

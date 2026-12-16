@@ -3,7 +3,6 @@ import { Component, OnInit, inject, input, output, signal } from '@angular/core'
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
-import { InputTextModule } from 'primeng/inputtext';
 import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { isServerError } from '../../../core/http/server-error';
 import { MenuGroup, MenuGroupRequest } from '../../../core/menu/menu-group.model';
@@ -11,8 +10,9 @@ import { MenuGroupService } from '../../../core/menu/menu-group.service';
 import { MenuService } from '../../../core/menu/menu.service';
 import { RowAuditBadgeComponent } from '../../../core/row-audit/row-audit-badge';
 import { IconPicker } from '../icon-picker/icon-picker';
+import { LabelFields } from '../label-fields/label-fields';
 import { GROUP_NOT_FOUND, PROTECTED } from '../menu-editor.messages';
-import { notBlank } from '../not-blank';
+import { notBlank } from '../required';
 
 /** Adds or edits a menu group. Open while it exists; the parent removes it on (saved) and (closed). */
 @Component({
@@ -21,13 +21,13 @@ import { notBlank } from '../not-blank';
     ReactiveFormsModule,
     ButtonModule,
     DialogModule,
-    InputTextModule,
     ToggleSwitchModule,
+    LabelFields,
     IconPicker,
     RowAuditBadgeComponent,
   ],
   templateUrl: './menu-group-dialog.html',
-  styleUrl: './menu-group-dialog.scss',
+  styleUrl: '../menu-dialog.scss',
 })
 export class MenuGroupDialog implements OnInit {
   private readonly fb = inject(FormBuilder);
@@ -65,11 +65,6 @@ export class MenuGroupDialog implements OnInit {
 
   protected mustStayActive(group: MenuGroup | null): boolean {
     return !!group?.isProtected && group.isActive;
-  }
-
-  protected isMissing(name: 'labelZh' | 'labelEn' | 'icon'): boolean {
-    const control = this.form.controls[name];
-    return control.hasError('required') && (control.touched || control.dirty);
   }
 
   protected save(): void {

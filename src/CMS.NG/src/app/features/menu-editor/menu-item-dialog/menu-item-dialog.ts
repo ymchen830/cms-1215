@@ -5,7 +5,6 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
-import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TagModule } from 'primeng/tag';
 import { ToggleSwitchModule } from 'primeng/toggleswitch';
@@ -18,8 +17,9 @@ import { menuPages } from '../../../core/menu/menu-pages';
 import { MenuService } from '../../../core/menu/menu.service';
 import { RowAuditBadgeComponent } from '../../../core/row-audit/row-audit-badge';
 import { IconPicker } from '../icon-picker/icon-picker';
+import { LabelFields } from '../label-fields/label-fields';
 import { ITEM_NOT_FOUND, PROTECTED, ROUTE_IN_USE } from '../menu-editor.messages';
-import { notBlank } from '../not-blank';
+import { isMissing, notBlank } from '../required';
 
 interface RouteOption {
   route: string;
@@ -36,15 +36,15 @@ interface RouteOption {
     ReactiveFormsModule,
     ButtonModule,
     DialogModule,
-    InputTextModule,
     SelectModule,
     TagModule,
     ToggleSwitchModule,
+    LabelFields,
     IconPicker,
     RowAuditBadgeComponent,
   ],
   templateUrl: './menu-item-dialog.html',
-  styleUrls: ['../menu-group-dialog/menu-group-dialog.scss', './menu-item-dialog.scss'],
+  styleUrls: ['../menu-dialog.scss', './menu-item-dialog.scss'],
 })
 export class MenuItemDialog implements OnInit {
   private readonly fb = inject(FormBuilder);
@@ -65,6 +65,7 @@ export class MenuItemDialog implements OnInit {
   readonly outdated = output<void>();
 
   protected readonly protectedMessage = PROTECTED;
+  protected readonly isMissing = isMissing;
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
 
@@ -130,11 +131,6 @@ export class MenuItemDialog implements OnInit {
         this.form.controls.isActive.disable();
       }
     }
-  }
-
-  protected isMissing(name: 'menuGroupPkid' | 'labelZh' | 'labelEn' | 'route' | 'icon'): boolean {
-    const control = this.form.controls[name];
-    return control.hasError('required') && (control.touched || control.dirty);
   }
 
   protected save(): void {

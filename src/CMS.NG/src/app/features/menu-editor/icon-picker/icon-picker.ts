@@ -2,6 +2,7 @@ import { Component, OnInit, input } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { PrimeIcons } from 'primeng/api';
 import { SelectModule } from 'primeng/select';
+import { isMissing } from '../required';
 
 interface IconOption {
   /** As stored, e.g. "pi pi-home". */
@@ -16,7 +17,7 @@ const ALL_ICONS = Object.values(PrimeIcons as unknown as Record<string, string>)
   .sort()
   .map(toOption);
 
-/** Searchable dropdown of PrimeIcons with a preview of each icon. */
+/** The icon of a menu group or item, as a field of a dialog's form: a searchable dropdown of PrimeIcons with previews. */
 @Component({
   selector: 'app-icon-picker',
   imports: [ReactiveFormsModule, SelectModule],
@@ -26,9 +27,8 @@ const ALL_ICONS = Object.values(PrimeIcons as unknown as Record<string, string>)
 export class IconPicker implements OnInit {
   readonly control = input.required<FormControl<string>>();
   readonly inputId = input.required<string>();
-  /** id of the label element: the dropdown is not a native input, so the label's "for" does not name it. */
-  readonly labelId = input.required<string>();
 
+  protected readonly isMissing = isMissing;
   protected options = ALL_ICONS;
 
   ngOnInit(): void {

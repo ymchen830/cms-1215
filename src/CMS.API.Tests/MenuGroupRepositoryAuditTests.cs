@@ -172,6 +172,7 @@ public class MenuGroupRepositoryAuditTests
         protected override object? Execute(ScriptedDbCommand cmd)
         {
             var sql = cmd.CommandText;
+            AssertReadsRoutesInTheClusteredIndex(sql);
             if (sql.Contains("INSERT INTO dbo.MenuGroup"))
             {
                 Assert.Contains("ISNULL(MAX(g.SortOrder), 0) + 1", sql);
@@ -205,6 +206,17 @@ public class MenuGroupRepositoryAuditTests
             }
 
             throw new NotSupportedException(sql);
+        }
+
+        /// <summary>
+        /// Looking up a route in UQ_MenuItem_Route would lock its key before the row; saving an item locks the row first.
+        /// </summary>
+        private static void AssertReadsRoutesInTheClusteredIndex(string sql)
+        {
+            if (sql.Contains("i.Route = @MenuEditor"))
+            {
+                Assert.Matches(@"FROM dbo\.MenuItem i WITH \([^;]*INDEX\(PK_MenuItem\)\)\s+WHERE [^;]*i\.Route = @MenuEditor", sql);
+            }
         }
 
         private static MenuGroup Apply(MenuGroup g, ScriptedDbCommand cmd)

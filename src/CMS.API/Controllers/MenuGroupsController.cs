@@ -12,7 +12,6 @@ namespace CMS.API.Controllers;
 [Authorize(Roles = AuthRoles.Admin)] // Admin only: 403 for any other signed-in user.
 public class MenuGroupsController(IMenuGroupRepository repository) : ControllerBase
 {
-    private const string ProtectedMessage = "「選單編輯」是管理選單的唯一入口，不能停用或刪除";
     private const string HasItemsMessage = "此群組底下還有項目，請先移走或刪除";
     private const string OutdatedOrderMessage = "選單群組已有變動，請重新整理後再調整順序";
 
@@ -57,14 +56,14 @@ public class MenuGroupsController(IMenuGroupRepository repository) : ControllerB
 
         if (group.IsProtected && request.IsActive == false)
         {
-            return Conflict(new { message = ProtectedMessage });
+            return Conflict(new { message = MenuEditorProtection.RefusedMessage });
         }
 
         // The repository checks again while writing: the Menu Editor item may have been moved here since.
         return await repository.UpdateAsync(request) switch
         {
             MenuWriteResult.NotFound => NotFound(),
-            MenuWriteResult.Conflict => Conflict(new { message = ProtectedMessage }),
+            MenuWriteResult.Conflict => Conflict(new { message = MenuEditorProtection.RefusedMessage }),
             _ => Ok(await repository.GetByIdAsync(request.Pkid)),
         };
     }

@@ -19,20 +19,9 @@ import { MenuService } from '../../core/menu/menu.service';
 import { GROUP_HAS_ITEMS, GROUP_NOT_FOUND, ITEM_NOT_FOUND, PROTECTED } from './menu-editor.messages';
 import { MenuGroupDialog } from './menu-group-dialog/menu-group-dialog';
 import { MenuItemDialog } from './menu-item-dialog/menu-item-dialog';
+import { Menu, groupList, itemList } from './menu-list';
+import { MenuOrderQueue } from './menu-order-queue';
 import { MoveButtons } from './move-buttons/move-buttons';
-
-/** A new order of the groups (groupPkid null) or of the items in one group. */
-interface MenuOrder {
-  groupPkid: number | null;
-  pkids: number[];
-}
-
-/** Rows the order does not know go last: added since, or (items) in another group, also when moved there since. */
-function inOrder<T extends { pkid: number; menuGroupPkid?: number }>(rows: T[], { groupPkid, pkids }: MenuOrder): T[] {
-  const place = (row: T) =>
-    (row.menuGroupPkid ?? null) === groupPkid && pkids.includes(row.pkid) ? pkids.indexOf(row.pkid) : pkids.length;
-  return [...rows].sort((a, b) => place(a) - place(b));
-}
 
 const escapeHtml = (value: string): string =>
   value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -61,19 +50,16 @@ export class MenuEditor implements OnInit {
   protected readonly protectedMessage = PROTECTED;
   private readonly pages = menuPagesByRoute(inject(Router).config);
 
-  protected readonly groups = signal<MenuGroup[]>([]);
-  protected readonly items = signal<MenuItem[]>([]);
-  /**
-   * Orders on screen that are not saved yet; the first one is being saved. "groups" and "items" keep the saved
-   * order, so an order that cannot be saved disappears from the tree by taking it out of this list.
-   */
-  private readonly unsavedOrders = signal<MenuOrder[]>([]);
+  /** In the saved order; what is on screen comes from "orders". */
+  protected readonly menu = signal<Menu>({ groups: [], items: [] });
+  private readonly orders = new MenuOrderQueue(
+    this.menu,
+    () => this.onOrderSaved(),
+    (err) => this.onOrderFailed(err),
+  );
   protected readonly tree = computed(() => {
-    const orders = this.unsavedOrders();
-    return menuTree(
-      orders.filter((o) => o.groupPkid === null).reduce(inOrder, this.groups()),
-      orders.filter((o) => o.groupPkid !== null).reduce(inOrder, this.items()),
-    );
+    const { groups, items } = this.orders.ordered();
+    return menuTree(groups, items);
   });
   /** An order was refused because the menu on screen is out of date. */
   protected readonly outdated = signal(false);
@@ -99,8 +85,7 @@ export class MenuEditor implements OnInit {
     this.loadRequest = forkJoin([this.groupService.getAll(), this.itemService.getAll()]).subscribe({
       next: ([groups, items]) => {
         this.keepFocus();
-        this.groups.set(groups);
-        this.items.set(items);
+        this.menu.set({ groups, items });
         this.loading.set(false);
       },
       error: () => {
@@ -114,7 +99,7 @@ export class MenuEditor implements OnInit {
   protected onGroupSaved(group: MenuGroup): void {
     this.groupDialog.set(null);
     // Show it before the reload is done: editing it again must not start from the old values. A new group is last.
-    this.groups.update((groups) =>
+    this.updateGroups((groups) =>
       groups.some((g) => g.pkid === group.pkid)
         ? groups.map((g) => (g.pkid === group.pkid ? group : g))
         : [...groups, group],
@@ -127,7 +112,7 @@ export class MenuEditor implements OnInit {
   protected onItemSaved(item: MenuItem): void {
     this.itemDialog.set(null);
     // As with a group, show it at once. A new item, or one that moved to another group, is the last one there.
-    this.items.update((items) =>
+    this.updateItems((items) =>
       items.some((i) => i.pkid === item.pkid && i.menuGroupPkid === item.menuGroupPkid)
         ? items.map((i) => (i.pkid === item.pkid ? item : i))
         : [...items.filter((i) => i.pkid !== item.pkid), item],
@@ -136,62 +121,34 @@ export class MenuEditor implements OnInit {
     this.load();
   }
 
-  /** Moves a group (groupPkid null), or an item within its group, one place up or down. */
-  protected move(groupPkid: number | null, pkid: number, step: -1 | 1): void {
-    const tree = this.tree();
-    const rows = groupPkid === null ? tree.map((n) => n.group) : tree.find((n) => n.group.pkid === groupPkid)!.items;
-    const pkids = rows.map((row) => row.pkid);
-    const from = pkids.indexOf(pkid);
-    [pkids[from], pkids[from + step]] = [pkids[from + step], pkids[from]];
-
-    this.keepFocus();
-    // Replaces an order of the same rows that is still waiting, but not the one being saved.
-    this.unsavedOrders.update((orders) => [
-      ...orders.filter((o, i) => i === 0 || o.groupPkid !== groupPkid),
-      { groupPkid, pkids },
-    ]);
-    if (this.unsavedOrders().length === 1) {
-      this.saveNextOrder();
-    }
+  private updateGroups(change: (groups: MenuGroup[]) => MenuGroup[]): void {
+    this.menu.update((menu) => ({ ...menu, groups: change(menu.groups) }));
   }
 
-  /** One at a time: two requests under way could be carried out in the wrong order. */
-  private saveNextOrder(): void {
-    const next = this.unsavedOrders().at(0);
-    if (!next) {
-      return;
+  private updateItems(change: (items: MenuItem[]) => MenuItem[]): void {
+    this.menu.update((menu) => ({ ...menu, items: change(menu.items) }));
+  }
+
+  protected moveGroup(group: MenuGroup, step: -1 | 1): void {
+    this.keepFocus();
+    this.orders.move(groupList(this.groupService), group.pkid, step);
+  }
+
+  /** Within its group. */
+  protected moveItem(item: MenuItem, step: -1 | 1): void {
+    this.keepFocus();
+    this.orders.move(itemList(this.itemService, item.menuGroupPkid), item.pkid, step);
+  }
+
+  private onOrderSaved(): void {
+    this.sidebar.reload();
+    if (this.loading()) {
+      this.load(); // the tree under way may still have the old order
     }
-    // Rows may have been added, deleted or moved since the button was pressed; the API wants exactly the current ones.
-    const { groupPkid } = next;
-    const rows = groupPkid === null ? this.groups() : this.items().filter((item) => item.menuGroupPkid === groupPkid);
-    const pkids = inOrder<MenuGroup | MenuItem>(rows, next).map((row) => row.pkid);
-    const order: MenuOrder = { groupPkid, pkids };
-    const call = groupPkid === null ? this.groupService.reorder(pkids) : this.itemService.reorder(groupPkid, pkids);
-    call.subscribe({
-      next: () => {
-        if (groupPkid === null) {
-          this.groups.update((groups) => inOrder(groups, order));
-        } else {
-          this.items.update((items) => inOrder(items, order));
-        }
-        this.unsavedOrders.update((orders) => orders.slice(1));
-        this.sidebar.reload();
-        if (this.loading()) {
-          this.load(); // the tree under way may still have the old order
-        }
-        this.saveNextOrder();
-      },
-      error: (err: HttpErrorResponse) => {
-        this.keepFocus();
-        // Later orders of the same rows were built on this one.
-        this.unsavedOrders.update((orders) => orders.filter((o) => o.groupPkid !== groupPkid));
-        this.onOrderFailed(err);
-        this.saveNextOrder();
-      },
-    });
   }
 
   private onOrderFailed(err: HttpErrorResponse): void {
+    this.keepFocus(); // the rows go back to the saved order
     if (err.status === 400) {
       this.outdated.set(true); // offers the current menu
       this.messages.add({ severity: 'warn', summary: '順序未儲存', detail: '選單已有變動，請重新整理' });
@@ -205,7 +162,7 @@ export class MenuEditor implements OnInit {
     }
   }
 
-  /** Call before changing the order: an element that is moved in the page loses the focus. */
+  /** Call before a changed order is rendered: an element that is moved in the page loses the focus. */
   private keepFocus(): void {
     const focused = document.activeElement as HTMLElement | null;
     afterNextRender(
@@ -242,7 +199,11 @@ export class MenuEditor implements OnInit {
 
   private deleteGroup(group: MenuGroup): void {
     this.groupService.delete(group.pkid).subscribe({
-      next: () => this.onDeleted(`群組「${menuLabel(group)}」已刪除`),
+      next: () => {
+        // At once: an order that is still to be saved must not include it.
+        this.updateGroups((groups) => groups.filter((g) => g.pkid !== group.pkid));
+        this.onDeleted(`群組「${menuLabel(group)}」已刪除`);
+      },
       error: (err: HttpErrorResponse) =>
         this.onDeleteFailed(err, { 404: GROUP_NOT_FOUND, 409: GROUP_HAS_ITEMS }, '無法刪除群組'),
     });
@@ -252,7 +213,7 @@ export class MenuEditor implements OnInit {
     this.itemService.delete(item.pkid).subscribe({
       next: () => {
         // At once: an order that is still to be saved must not include it.
-        this.items.update((items) => items.filter((i) => i.pkid !== item.pkid));
+        this.updateItems((items) => items.filter((i) => i.pkid !== item.pkid));
         this.onDeleted(`項目「${menuLabel(item)}」已刪除`);
       },
       error: (err: HttpErrorResponse) =>

@@ -1,44 +1,16 @@
-import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, TestRequest } from '@angular/common/http/testing';
 import { NgZone } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { provideRouter } from '@angular/router';
-import { environment } from '@env/environment';
 import { MessageService } from 'primeng/api';
-import { storeTestProfile } from '../../core/auth/auth.testing';
 import { MenuGroup } from '../../core/menu/menu-group.model';
 import { MenuItem } from '../../core/menu/menu-item.model';
 import { MenuEditor } from './menu-editor';
+import { GROUPS_URL, ITEMS_URL, SIDEBAR_URL, answerMenu, setUpMenuEditor, testGroup, testItem } from './menu-editor.testing';
 
-const GROUPS_URL = `${environment.apiUrl}/menuGroups`;
-const ITEMS_URL = `${environment.apiUrl}/menuItems`;
-const SIDEBAR_URL = `${environment.apiUrl}/menus/mine`;
-
-const group = (pkid: number, labelZh: string, overrides: Partial<MenuGroup> = {}): MenuGroup => ({
-  pkid,
-  labelZh,
-  labelEn: `G${pkid}`,
-  icon: 'pi pi-book',
-  sortOrder: 1,
-  isActive: true,
-  itemCount: 0,
-  isProtected: false,
-  ...overrides,
-});
-const item = (pkid: number, menuGroupPkid: number, labelZh: string, overrides: Partial<MenuItem> = {}): MenuItem => ({
-  pkid,
-  menuGroupPkid,
-  labelZh,
-  labelEn: `I${pkid}`,
-  route: `/page-${pkid}`,
-  icon: 'pi pi-star',
-  sortOrder: 1,
-  isActive: true,
-  authorizedRoleCount: 1,
-  isProtected: false,
-  ...overrides,
-});
+const group = (pkid: number, labelZh: string, overrides: Partial<MenuGroup> = {}): MenuGroup =>
+  testGroup(pkid, labelZh, `G${pkid}`, overrides);
+const item = (pkid: number, menuGroupPkid: number, labelZh: string, overrides: Partial<MenuItem> = {}): MenuItem =>
+  testItem(pkid, menuGroupPkid, labelZh, `I${pkid}`, `/page-${pkid}`, overrides);
 
 // As the API returns them, in display order. The middle group holds the Menu Editor; the last one is inactive.
 const GROUPS = [group(3, '課程'), group(2, '系統', { isProtected: true }), group(4, '封存', { isActive: false })];
@@ -86,8 +58,7 @@ describe('MenuEditor order', () => {
     fixture.detectChanges();
   };
   const answerTree = (groups = GROUPS, items = ITEMS) => {
-    http.expectOne({ method: 'GET', url: GROUPS_URL }).flush(groups);
-    http.expectOne({ method: 'GET', url: ITEMS_URL }).flush(items);
+    answerMenu(http, groups, items);
     fixture.detectChanges();
   };
   const expectNoReload = () => {
@@ -96,20 +67,8 @@ describe('MenuEditor order', () => {
   };
 
   beforeEach(async () => {
-    sessionStorage.clear();
-    storeTestProfile(['Admin']);
     messages = jasmine.createSpyObj<MessageService>('MessageService', ['add']);
-    await TestBed.configureTestingModule({
-      imports: [MenuEditor],
-      providers: [
-        provideRouter([]),
-        provideNoopAnimations(),
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        { provide: MessageService, useValue: messages },
-      ],
-    }).compileComponents();
-    http = TestBed.inject(HttpTestingController);
+    http = await setUpMenuEditor(messages);
     fixture = TestBed.createComponent(MenuEditor);
     fixture.autoDetectChanges(); // renders as in the app, right after each event: the focus depends on it
     answerTree();
