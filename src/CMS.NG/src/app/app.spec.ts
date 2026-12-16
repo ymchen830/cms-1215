@@ -192,6 +192,23 @@ describe('App', () => {
     expect(compiled.querySelector('.topbar')).toBeNull();
   });
 
+  it('should show identical toasts only once while one is open', () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const messages = TestBed.inject(MessageService);
+    const toasts = () => (fixture.nativeElement as HTMLElement).querySelectorAll('p-toastitem').length;
+
+    const failure = { severity: 'error', summary: '系統錯誤', detail: '請稍後再試' };
+    messages.add({ ...failure });
+    messages.add({ ...failure });
+    fixture.detectChanges();
+    expect(toasts()).toBe(1);
+
+    messages.add({ ...failure, summary: '儲存失敗' });
+    fixture.detectChanges();
+    expect(toasts()).toBe(2);
+  });
+
   it('should collapse and expand a menu group', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();

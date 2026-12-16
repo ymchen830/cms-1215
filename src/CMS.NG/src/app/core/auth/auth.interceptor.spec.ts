@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { MessageService } from 'primeng/api';
 import { environment } from '@env/environment';
-import { authInterceptor } from './auth.interceptor';
+import { DEFAULT_SERVER_ERROR, authInterceptor } from './auth.interceptor';
 import { AuthService, LOGIN_URL } from './auth.service';
 import { storeTestProfile } from './auth.testing';
 
@@ -115,6 +115,57 @@ describe('authInterceptor', () => {
     expect(router.navigate).not.toHaveBeenCalled();
     expect(messages.add).toHaveBeenCalledWith(jasmine.objectContaining({ severity: 'warn', summary: '權限不足' }));
   });
+
+  it('on 500 shows the safe message from the response body and keeps the session', () => {
+    storeTestProfile(['Admin']);
+    const messages = TestBed.inject(MessageService);
+    spyOn(messages, 'add');
+    let error: HttpErrorResponse | undefined;
+
+    client.get(apiUrl).subscribe({ error: (e) => (error = e) });
+    http.expectOne(apiUrl).flush({ message: '來自 API 的安全訊息' }, { status: 500, statusText: 'Server Error' });
+
+    expect(messages.add).toHaveBeenCalledOnceWith({
+      severity: 'error',
+      summary: '系統錯誤',
+      detail: '來自 API 的安全訊息',
+    });
+    expect(error?.status).toBe(500);
+    expect(TestBed.inject(AuthService).isLoggedIn()).toBeTrue();
+    expect(router.navigate).not.toHaveBeenCalled();
+  });
+
+  for (const [name, body] of [
+    ['no body', null],
+    ['an HTML page', '<html>stack trace</html>'],
+    ['ProblemDetails', { title: 'Config error', detail: 'internal detail' }],
+  ] as const) {
+    it(`on a 5xx with ${name} shows the default message`, () => {
+      const messages = TestBed.inject(MessageService);
+      spyOn(messages, 'add');
+
+      client.get(apiUrl).subscribe({ error: () => undefined });
+      http.expectOne(apiUrl).flush(body, { status: 503, statusText: 'Service Unavailable' });
+
+      expect(messages.add).toHaveBeenCalledOnceWith(jasmine.objectContaining({ detail: DEFAULT_SERVER_ERROR }));
+    });
+  }
+
+  for (const status of [400, 401, 404, 409]) {
+    it(`on ${status} shows no toast and passes the error on to the caller`, () => {
+      const messages = TestBed.inject(MessageService);
+      spyOn(messages, 'add');
+      const body = { errors: { Name: ['required'] } };
+      let error: HttpErrorResponse | undefined;
+
+      client.post(apiUrl, {}).subscribe({ error: (e) => (error = e) });
+      http.expectOne(apiUrl).flush(body, { status, statusText: 'Error' });
+
+      expect(messages.add).not.toHaveBeenCalled();
+      expect(error?.status).toBe(status);
+      expect(error?.error).toEqual(body);
+    });
+  }
 
   it('a 401 from the login call itself (wrong password) does not redirect', () => {
     client.post(LOGIN_URL, { userId: 'a', password: 'b' }).subscribe({ error: () => undefined });

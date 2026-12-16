@@ -6,6 +6,7 @@ import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { TagModule } from 'primeng/tag';
+import { isServerError } from '../../../core/http/server-error';
 import { RowAuditBadgeComponent } from '../../../core/row-audit/row-audit-badge';
 import { AppUser } from '../app-user.model';
 import { AppUserService } from '../app-user.service';
@@ -88,7 +89,9 @@ export class AppUserDetail implements OnInit {
       error: (err: HttpErrorResponse) => {
         this.resetting.set(false);
         const detail = err.status === 404 ? '找不到此使用者' : '無法重設密碼';
-        this.messages.add({ severity: 'error', summary: '重設失敗', detail });
+        if (!isServerError(err)) {
+          this.messages.add({ severity: 'error', summary: '重設失敗', detail });
+        }
       },
     });
   }

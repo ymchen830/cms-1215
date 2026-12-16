@@ -274,7 +274,7 @@ describe('AppUserList', () => {
   it('reports a failed delete', () => {
     create();
     const confirm = spyConfirm();
-    service.delete.and.returnValue(throwError(() => ({ status: 500 })));
+    service.delete.and.returnValue(throwError(() => ({ status: 0 })));
 
     component.confirmDelete(users[1]);
     (confirm.calls.mostRecent().args[0] as Confirmation).accept!();

@@ -6,6 +6,7 @@ import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { PasswordModule } from 'primeng/password';
 import { TagModule } from 'primeng/tag';
+import { isServerError } from '../../core/http/server-error';
 import { UserProfile } from '../../core/auth/auth.model';
 import { AuthService } from '../../core/auth/auth.service';
 import {
@@ -117,7 +118,9 @@ export class Profile implements OnInit {
         if (err.error?.code === 'invalidCurrentPassword') {
           this.passwordForm.controls.currentPassword.reset();
         }
-        this.messages.add({ severity: 'error', summary: '變更失敗', detail: message });
+        if (!isServerError(err)) {
+          this.messages.add({ severity: 'error', summary: '變更失敗', detail: message });
+        }
       },
     });
   }
@@ -138,11 +141,13 @@ export class Profile implements OnInit {
       },
       error: (err: HttpErrorResponse) => {
         this.saving.set(false);
-        this.messages.add({
-          severity: 'error',
-          summary: '儲存失敗',
-          detail: err.status === 400 ? '輸入資料有誤' : err.status === 404 ? '找不到此使用者' : '無法儲存使用者資料',
-        });
+        if (!isServerError(err)) {
+          this.messages.add({
+            severity: 'error',
+            summary: '儲存失敗',
+            detail: err.status === 400 ? '輸入資料有誤' : err.status === 404 ? '找不到此使用者' : '無法儲存使用者資料',
+          });
+        }
       },
     });
   }

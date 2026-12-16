@@ -8,6 +8,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { MultiSelectModule } from 'primeng/multiselect';
 import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { forkJoin, of } from 'rxjs';
+import { isServerError } from '../../../core/http/server-error';
 import { RowAuditBadgeComponent } from '../../../core/row-audit/row-audit-badge';
 import { AppRoleService } from '../../app-roles/app-role.service';
 import { AppUserRequest } from '../app-user.model';
@@ -115,7 +116,9 @@ export class AppUserForm implements OnInit {
           this.form.controls.userId.setErrors({ duplicate: true });
           this.form.controls.userId.markAsTouched();
         }
-        this.messages.add({ severity: 'error', summary: '儲存失敗', detail: this.errorDetail(err) });
+        if (!isServerError(err)) {
+          this.messages.add({ severity: 'error', summary: '儲存失敗', detail: this.errorDetail(err) });
+        }
       },
     });
   }

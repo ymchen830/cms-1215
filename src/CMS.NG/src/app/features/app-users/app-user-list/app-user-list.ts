@@ -11,6 +11,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
+import { isServerError } from '../../../core/http/server-error';
 import { AppRoleLookup } from '../../app-roles/app-role.model';
 import { AppRoleService } from '../../app-roles/app-role.service';
 import { AppUser, AppUserQuery } from '../app-user.model';
@@ -107,10 +108,12 @@ export class AppUserList implements OnInit {
         this.users.set(users.map((u) => ({ ...u, roleNames: u.roles.map((r) => r.roleName).join('、') })));
         this.loading.set(false);
       },
-      error: () => {
+      error: (err: HttpErrorResponse) => {
         this.users.set([]);
         this.loading.set(false);
-        this.messages.add({ severity: 'error', summary: '載入失敗', detail: '無法取得使用者資料' });
+        if (!isServerError(err)) {
+          this.messages.add({ severity: 'error', summary: '載入失敗', detail: '無法取得使用者資料' });
+        }
       },
     });
   }
@@ -188,7 +191,9 @@ export class AppUserList implements OnInit {
       },
       error: (err: HttpErrorResponse) => {
         const detail = err.status === 404 ? '找不到此使用者' : '無法刪除使用者';
-        this.messages.add({ severity: 'error', summary: '刪除失敗', detail });
+        if (!isServerError(err)) {
+          this.messages.add({ severity: 'error', summary: '刪除失敗', detail });
+        }
         if (err.status === 404) {
           this.load();
         }

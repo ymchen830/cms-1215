@@ -139,7 +139,7 @@ describe('AppUserDetail', () => {
   it('reports a failed password reset', () => {
     create();
     const confirm = spyConfirm();
-    service.resetPassword.and.returnValue(throwError(() => ({ status: 500 })));
+    service.resetPassword.and.returnValue(throwError(() => ({ status: 0 })));
 
     fixture.componentInstance.confirmResetPassword();
     (confirm.calls.mostRecent().args[0] as Confirmation).accept!();

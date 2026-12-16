@@ -8,6 +8,7 @@ import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { DrawerModule } from 'primeng/drawer';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
+import { isServerError } from '../../../core/http/server-error';
 import { CourseGroup, CourseGroupQuery } from '../course-group.model';
 import { CourseGroupService } from '../course-group.service';
 
@@ -76,10 +77,12 @@ export class CourseGroupList implements OnInit {
         this.courseGroups.set(courseGroups);
         this.loading.set(false);
       },
-      error: () => {
+      error: (err: HttpErrorResponse) => {
         this.courseGroups.set([]);
         this.loading.set(false);
-        this.messages.add({ severity: 'error', summary: '載入失敗', detail: '無法取得課程群組資料' });
+        if (!isServerError(err)) {
+          this.messages.add({ severity: 'error', summary: '載入失敗', detail: '無法取得課程群組資料' });
+        }
       },
     });
   }
@@ -160,7 +163,9 @@ export class CourseGroupList implements OnInit {
             : err.status === 404
               ? '找不到此課程群組'
               : '無法刪除課程群組';
-        this.messages.add({ severity: 'error', summary: '刪除失敗', detail });
+        if (!isServerError(err)) {
+          this.messages.add({ severity: 'error', summary: '刪除失敗', detail });
+        }
         if (err.status === 404) {
           this.load();
         }

@@ -6,6 +6,7 @@ import { ButtonModule } from 'primeng/button';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { DatePickerModule } from 'primeng/datepicker';
 import { TabsModule } from 'primeng/tabs';
+import { isServerError } from '../../../core/http/server-error';
 import { formatDate, parseDate } from '../../courses/course-date';
 import { FeaturedPromoItemForm } from '../featured-promo-item-form/featured-promo-item-form';
 import { addDays, dayLabel, mondayOf, weekDays, weekLabel } from '../featured-promo-item-week';
@@ -148,13 +149,15 @@ export class FeaturedPromoItemList implements OnInit {
         this.items.set(items);
         this.loading.set(false);
       },
-      error: () => {
+      error: (err: HttpErrorResponse) => {
         if (seq !== this.loadSeq) {
           return;
         }
         this.items.set([]);
         this.loading.set(false);
-        this.messages.add({ severity: 'error', summary: '載入失敗', detail: '無法取得上稿資料' });
+        if (!isServerError(err)) {
+          this.messages.add({ severity: 'error', summary: '載入失敗', detail: '無法取得上稿資料' });
+        }
       },
     });
   }
@@ -261,7 +264,9 @@ export class FeaturedPromoItemList implements OnInit {
       },
       error: (err: HttpErrorResponse) => {
         const detail = err.status === 404 ? '找不到此上稿資料' : '無法刪除上稿資料';
-        this.messages.add({ severity: 'error', summary: '刪除失敗', detail });
+        if (!isServerError(err)) {
+          this.messages.add({ severity: 'error', summary: '刪除失敗', detail });
+        }
         if (err.status === 404) {
           this.load();
         }
@@ -275,7 +280,9 @@ export class FeaturedPromoItemList implements OnInit {
       next: () => this.load(),
       error: (err: HttpErrorResponse) => {
         const detail = err.status === 404 ? '找不到此上稿資料' : '無法調整版位';
-        this.messages.add({ severity: 'error', summary: '調整失敗', detail });
+        if (!isServerError(err)) {
+          this.messages.add({ severity: 'error', summary: '調整失敗', detail });
+        }
         this.load();
       },
     });

@@ -54,15 +54,7 @@ public class AppUsersController(
             return Conflict(new { message = $"AppUser '{request.UserId}' already exists." });
         }
 
-        string passwordHash;
-        try
-        {
-            passwordHash = await defaultPassword.GetPasswordHashAsync();
-        }
-        catch (DefaultPasswordConfigurationException ex)
-        {
-            return DefaultPasswordProblem(ex);
-        }
+        var passwordHash = await defaultPassword.GetPasswordHashAsync();
 
         var created = await repository.CreateAsync(request, passwordHash);
         return CreatedAtAction(nameof(GetById), new { id = created.UserId }, created);
@@ -101,15 +93,7 @@ public class AppUsersController(
             return NotFound();
         }
 
-        string passwordHash;
-        try
-        {
-            passwordHash = await defaultPassword.GetPasswordHashAsync();
-        }
-        catch (DefaultPasswordConfigurationException ex)
-        {
-            return DefaultPasswordProblem(ex);
-        }
+        var passwordHash = await defaultPassword.GetPasswordHashAsync();
 
         if (!await repository.ResetPasswordAsync(id, passwordHash))
         {
@@ -125,12 +109,6 @@ public class AppUsersController(
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(string id) =>
         await repository.DeleteAsync(id) ? NoContent() : NotFound();
-
-    private ObjectResult DefaultPasswordProblem(DefaultPasswordConfigurationException ex) =>
-        Problem(
-            title: "Default password is not configured.",
-            detail: ex.Message,
-            statusCode: StatusCodes.Status500InternalServerError);
 
     /// <summary>
     /// Rejects unknown role ids (model error) and rewrites the rest to their stored casing, without duplicates.

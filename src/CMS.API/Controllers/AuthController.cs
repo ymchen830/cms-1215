@@ -49,18 +49,7 @@ public class AuthController(IAuthRepository repository, IJwtTokenService tokenSe
 
         var roleIds = await repository.GetRoleIdsAsync(credential!.UserId);
 
-        string accessToken;
-        try
-        {
-            accessToken = await tokenService.CreateAccessTokenAsync(credential.UserId, credential.UserName, roleIds);
-        }
-        catch (JwtConfigurationException ex)
-        {
-            return Problem(
-                title: "Token signing key is not configured.",
-                detail: ex.Message,
-                statusCode: StatusCodes.Status500InternalServerError);
-        }
+        var accessToken = await tokenService.CreateAccessTokenAsync(credential.UserId, credential.UserName, roleIds);
 
         return Ok(new LoginResponse
         {

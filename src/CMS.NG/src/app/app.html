@@ -1,4 +1,5 @@
-<p-toast position="bottom-right" />
+<!-- preventOpenDuplicates: several requests failing at once show one toast, not a stack of the same one. -->
+<p-toast position="bottom-right" [preventOpenDuplicates]="true" />
 
 @if (!auth.isLoggedIn()) {
   <!-- Signed out: only the Login page, without the sidebar / header. -->

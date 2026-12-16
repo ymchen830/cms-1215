@@ -9,6 +9,7 @@ import { DrawerModule } from 'primeng/drawer';
 import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
+import { isServerError } from '../../../core/http/server-error';
 import { PublishStatus, PublishStatusQuery } from '../publish-status.model';
 import { PublishStatusService } from '../publish-status.service';
 
@@ -86,10 +87,12 @@ export class PublishStatusList implements OnInit {
         this.statuses.set(statuses);
         this.loading.set(false);
       },
-      error: () => {
+      error: (err: HttpErrorResponse) => {
         this.statuses.set([]);
         this.loading.set(false);
-        this.messages.add({ severity: 'error', summary: '載入失敗', detail: '無法取得發布狀態資料' });
+        if (!isServerError(err)) {
+          this.messages.add({ severity: 'error', summary: '載入失敗', detail: '無法取得發布狀態資料' });
+        }
       },
     });
   }
@@ -173,7 +176,9 @@ export class PublishStatusList implements OnInit {
             : err.status === 404
               ? '找不到此發布狀態'
               : '無法刪除發布狀態';
-        this.messages.add({ severity: 'error', summary: '刪除失敗', detail });
+        if (!isServerError(err)) {
+          this.messages.add({ severity: 'error', summary: '刪除失敗', detail });
+        }
         if (err.status === 404) {
           this.load();
         }

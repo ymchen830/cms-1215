@@ -8,6 +8,7 @@ import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { DrawerModule } from 'primeng/drawer';
 import { InputTextModule } from 'primeng/inputtext';
 import { TableModule } from 'primeng/table';
+import { isServerError } from '../../../core/http/server-error';
 import { Partner, PartnerQuery } from '../partner.model';
 import { PartnerService } from '../partner.service';
 
@@ -76,10 +77,12 @@ export class PartnerList implements OnInit {
         this.partners.set(partners);
         this.loading.set(false);
       },
-      error: () => {
+      error: (err: HttpErrorResponse) => {
         this.partners.set([]);
         this.loading.set(false);
-        this.messages.add({ severity: 'error', summary: '載入失敗', detail: '無法取得合作廠商資料' });
+        if (!isServerError(err)) {
+          this.messages.add({ severity: 'error', summary: '載入失敗', detail: '無法取得合作廠商資料' });
+        }
       },
     });
   }
@@ -160,7 +163,9 @@ export class PartnerList implements OnInit {
             : err.status === 404
               ? '找不到此合作廠商'
               : '無法刪除合作廠商';
-        this.messages.add({ severity: 'error', summary: '刪除失敗', detail });
+        if (!isServerError(err)) {
+          this.messages.add({ severity: 'error', summary: '刪除失敗', detail });
+        }
         if (err.status === 404) {
           this.load();
         }

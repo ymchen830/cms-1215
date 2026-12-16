@@ -4,13 +4,19 @@ import { Router } from '@angular/router';
 import { MessageService } from 'primeng/api';
 import { catchError, throwError } from 'rxjs';
 import { environment } from '@env/environment';
+import { isServerError } from '../http/server-error';
 import { AuthService, LOGIN_URL } from './auth.service';
+
+/** Shown when a 5xx has no `message` in its body, e.g. an error page from a proxy. */
+export const DEFAULT_SERVER_ERROR = '系統發生未預期的錯誤，請稍後再試。';
 
 /**
  * Adds `Authorization: Bearer <token>` to every request for our API, and on a 401 from the API
  * (expired / invalid token) clears sessionStorage and returns to the Login page.
  * A 401 from the login call itself just means a wrong password, so it is left to the Login page.
  * A 403 (signed in, but without the required role, e.g. Admin) keeps the session and shows 權限不足.
+ * A 5xx keeps the session and shows 系統錯誤 with the API's safe `message`.
+ * Every error is still rethrown, so pages and forms handle 400 / 404 / 409 themselves.
  */
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   if (!req.url.startsWith(environment.apiUrl)) {
@@ -37,7 +43,16 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       if (error instanceof HttpErrorResponse && error.status === 403) {
         messages?.add({ severity: 'warn', summary: '權限不足', detail: '您沒有使用此功能的權限' });
       }
+      if (error instanceof HttpErrorResponse && isServerError(error)) {
+        messages?.add({ severity: 'error', summary: '系統錯誤', detail: serverErrorMessage(error) });
+      }
       return throwError(() => error);
     }),
   );
 };
+
+/** Only `message` is shown; any other body (ProblemDetails, HTML, plain text) may hold technical details. */
+function serverErrorMessage(error: HttpErrorResponse): string {
+  const message: unknown = error.error?.message;
+  return typeof message === 'string' && message.trim() ? message : DEFAULT_SERVER_ERROR;
+}

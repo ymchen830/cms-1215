@@ -7,6 +7,7 @@ import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
+import { isServerError } from '../../../core/http/server-error';
 import { RowAuditBadgeComponent } from '../../../core/row-audit/row-audit-badge';
 import { PublishStatusRequest } from '../publish-status.model';
 import { PublishStatusService } from '../publish-status.service';
@@ -114,7 +115,9 @@ export class PublishStatusForm implements OnInit {
           this.form.controls.pkid.setErrors({ duplicate: true });
           this.form.controls.pkid.markAsTouched();
         }
-        this.messages.add({ severity: 'error', summary: '儲存失敗', detail: this.errorDetail(err) });
+        if (!isServerError(err)) {
+          this.messages.add({ severity: 'error', summary: '儲存失敗', detail: this.errorDetail(err) });
+        }
       },
     });
   }

@@ -185,7 +185,7 @@ describe('PublishStatusForm', () => {
 
     it('reports a failed update and stays on the page', async () => {
       await create('1');
-      service.update.and.returnValue(throwError(() => ({ status: 500 })));
+      service.update.and.returnValue(throwError(() => ({ status: 0 })));
 
       submit();
 

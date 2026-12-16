@@ -6,6 +6,7 @@ import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
+import { isServerError } from '../../../core/http/server-error';
 import { RowAuditBadgeComponent } from '../../../core/row-audit/row-audit-badge';
 import { PartnerRequest } from '../partner.model';
 import { PartnerService } from '../partner.service';
@@ -118,7 +119,9 @@ export class PartnerForm implements OnInit {
       },
       error: (err: HttpErrorResponse) => {
         this.saving.set(false);
-        this.messages.add({ severity: 'error', summary: '儲存失敗', detail: this.errorDetail(err) });
+        if (!isServerError(err)) {
+          this.messages.add({ severity: 'error', summary: '儲存失敗', detail: this.errorDetail(err) });
+        }
       },
     });
   }

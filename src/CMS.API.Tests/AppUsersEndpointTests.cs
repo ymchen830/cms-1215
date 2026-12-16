@@ -204,7 +204,7 @@ public sealed class AppUsersEndpointTests : IDisposable
 
         var response = await _client.PostAsJsonAsync("/api/appUsers", request);
 
-        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        await ExceptionHandlingTests.AssertGenericErrorAsync(response);
         Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync("/api/appUsers/gina")).StatusCode);
         Assert.False(Repository.PasswordHashes.ContainsKey("gina"));
     }
@@ -379,7 +379,7 @@ public sealed class AppUsersEndpointTests : IDisposable
 
         var response = await _client.PostAsync($"/api/appUsers/{Bob}/reset-password", null);
 
-        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        await ExceptionHandlingTests.AssertGenericErrorAsync(response);
         Assert.Equal("seed-hash-bob", Repository.PasswordHashes[Bob]);
     }
 

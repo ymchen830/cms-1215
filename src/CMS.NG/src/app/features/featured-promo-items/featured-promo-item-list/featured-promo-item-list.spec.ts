@@ -341,7 +341,7 @@ describe('FeaturedPromoItemList', () => {
     });
 
     it('reports a failed load and shows empty slots', () => {
-      service.query.and.returnValue(throwError(() => ({ status: 500 })));
+      service.query.and.returnValue(throwError(() => ({ status: 0 })));
 
       component.load();
       fixture.detectChanges();
@@ -393,7 +393,7 @@ describe('FeaturedPromoItemList', () => {
     });
 
     it('reports a failed move and reloads', () => {
-      service.moveDown.and.returnValue(throwError(() => ({ status: 500 })));
+      service.moveDown.and.returnValue(throwError(() => ({ status: 0 })));
 
       click(button(rows(0)[0], 'move-down-btn'));
 
@@ -593,7 +593,7 @@ describe('FeaturedPromoItemList', () => {
     });
 
     it('reports a failed delete without reloading', () => {
-      service.delete.and.returnValue(throwError(() => ({ status: 500 })));
+      service.delete.and.returnValue(throwError(() => ({ status: 0 })));
       const confirm = spyConfirm();
 
       component.confirmDelete(monSlot1);

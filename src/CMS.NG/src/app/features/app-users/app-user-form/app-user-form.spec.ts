@@ -188,7 +188,7 @@ describe('AppUserForm', () => {
 
     it('reports a failed update and stays on the page', async () => {
       await create('alice@example.com');
-      service.update.and.returnValue(throwError(() => ({ status: 500 })));
+      service.update.and.returnValue(throwError(() => ({ status: 0 })));
 
       submit();
 

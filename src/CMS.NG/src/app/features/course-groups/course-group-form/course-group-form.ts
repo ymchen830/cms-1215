@@ -5,6 +5,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
+import { isServerError } from '../../../core/http/server-error';
 import { RowAuditBadgeComponent } from '../../../core/row-audit/row-audit-badge';
 import { CourseGroupRequest } from '../course-group.model';
 import { CourseGroupService } from '../course-group.service';
@@ -93,7 +94,9 @@ export class CourseGroupForm implements OnInit {
       },
       error: (err: HttpErrorResponse) => {
         this.saving.set(false);
-        this.messages.add({ severity: 'error', summary: '儲存失敗', detail: this.errorDetail(err) });
+        if (!isServerError(err)) {
+          this.messages.add({ severity: 'error', summary: '儲存失敗', detail: this.errorDetail(err) });
+        }
       },
     });
   }

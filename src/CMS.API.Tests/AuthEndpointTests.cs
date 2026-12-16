@@ -142,8 +142,7 @@ public sealed class AuthEndpointTests : IDisposable
 
         var response = await LoginAsync(Alice, FakeAuthRepository.AlicePassword);
 
-        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
-        Assert.DoesNotContain("accessToken", await response.Content.ReadAsStringAsync());
+        await ExceptionHandlingTests.AssertGenericErrorAsync(response);
     }
 
     // ---------- Failures: all give the same 401 ----------

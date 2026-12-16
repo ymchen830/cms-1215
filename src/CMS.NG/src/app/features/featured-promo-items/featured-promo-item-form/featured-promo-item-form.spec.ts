@@ -128,7 +128,7 @@ describe('FeaturedPromoItemForm', () => {
     });
 
     it('reports a failed PromoCode lookup and offers nothing', () => {
-      service.searchPromotions.and.returnValue(throwError(() => ({ status: 500 })));
+      service.searchPromotions.and.returnValue(throwError(() => ({ status: 0 })));
 
       component.search('n8n');
 

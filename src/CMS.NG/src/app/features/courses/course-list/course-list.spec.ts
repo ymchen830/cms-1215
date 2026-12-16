@@ -629,7 +629,7 @@ describe('CourseList', () => {
       });
 
       it('reverts a dropdown change', () => {
-        service.update.and.returnValue(throwError(() => ({ status: 500 })));
+        service.update.and.returnValue(throwError(() => ({ status: 0 })));
         component.publishStatusOptions = [{ pkid: 2, label: '已發布' }, { pkid: 3, label: '已停用' }];
         component.startEdit(azure, 'publishStatus');
         component.draft = 3;

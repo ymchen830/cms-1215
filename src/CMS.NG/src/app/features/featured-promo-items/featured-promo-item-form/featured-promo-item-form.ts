@@ -5,6 +5,7 @@ import { ConfirmationService, MessageService } from 'primeng/api';
 import { AutoCompleteModule } from 'primeng/autocomplete';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
+import { isServerError } from '../../../core/http/server-error';
 import { RowAuditBadgeComponent } from '../../../core/row-audit/row-audit-badge';
 import {
   FeaturedPromoItem,
@@ -88,9 +89,11 @@ export class FeaturedPromoItemForm implements OnInit {
   search(keyword: string): void {
     this.service.searchPromotions(keyword.trim()).subscribe({
       next: (promotions) => this.suggestions.set(promotions),
-      error: () => {
+      error: (err: HttpErrorResponse) => {
         this.suggestions.set([]);
-        this.messages.add({ severity: 'error', summary: '查詢失敗', detail: '無法查詢活動代碼' });
+        if (!isServerError(err)) {
+          this.messages.add({ severity: 'error', summary: '查詢失敗', detail: '無法查詢活動代碼' });
+        }
       },
     });
   }
@@ -172,7 +175,9 @@ export class FeaturedPromoItemForm implements OnInit {
       },
       error: (err: HttpErrorResponse) => {
         this.saving.set(false);
-        this.messages.add({ severity: 'error', summary: '儲存失敗', detail: this.errorDetail(err) });
+        if (!isServerError(err)) {
+          this.messages.add({ severity: 'error', summary: '儲存失敗', detail: this.errorDetail(err) });
+        }
         if (err.status === 409 || err.status === 404) {
           this.outdated.emit();
         }

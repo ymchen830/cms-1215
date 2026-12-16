@@ -15,6 +15,7 @@ import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
+import { isServerError } from '../../../core/http/server-error';
 import { CourseGroupService } from '../../course-groups/course-group.service';
 import { PartnerService } from '../../partners/partner.service';
 import { PublishStatusService } from '../../publish-statuses/publish-status.service';
@@ -174,10 +175,12 @@ export class CourseList implements OnInit {
         this.courses.set(courses);
         this.loading.set(false);
       },
-      error: () => {
+      error: (err: HttpErrorResponse) => {
         this.courses.set([]);
         this.loading.set(false);
-        this.messages.add({ severity: 'error', summary: '載入失敗', detail: '無法取得課程資料' });
+        if (!isServerError(err)) {
+          this.messages.add({ severity: 'error', summary: '載入失敗', detail: '無法取得課程資料' });
+        }
       },
     });
   }
@@ -294,7 +297,9 @@ export class CourseList implements OnInit {
         this.replaceRow(row);
         const detail =
           err.status === 404 ? '找不到此課程' : err.status === 400 ? '輸入資料有誤' : '無法儲存課程資料';
-        this.messages.add({ severity: 'error', summary: '儲存失敗', detail });
+        if (!isServerError(err)) {
+          this.messages.add({ severity: 'error', summary: '儲存失敗', detail });
+        }
         if (err.status === 404) {
           this.load();
         }
@@ -362,7 +367,9 @@ export class CourseList implements OnInit {
             : err.status === 404
               ? '找不到此課程'
               : '無法刪除課程';
-        this.messages.add({ severity: 'error', summary: '刪除失敗', detail });
+        if (!isServerError(err)) {
+          this.messages.add({ severity: 'error', summary: '刪除失敗', detail });
+        }
         if (err.status === 404) {
           this.load();
         }
