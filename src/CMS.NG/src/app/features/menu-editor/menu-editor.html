@@ -38,6 +38,15 @@
                 (moved)="move(null, node.group.pkid, $event)"
               />
               <p-button
+                class="add-item-btn"
+                icon="pi pi-plus"
+                label="新增項目"
+                [text]="true"
+                size="small"
+                [ariaLabel]="'新增項目到群組 ' + menuLabel(node.group)"
+                (onClick)="itemDialog.set({ item: null, groupPkid: node.group.pkid })"
+              />
+              <p-button
                 class="edit-btn"
                 icon="pi pi-pencil"
                 [text]="true"
@@ -53,7 +62,7 @@
                 [rounded]="true"
                 severity="danger"
                 [ariaLabel]="'刪除群組 ' + menuLabel(node.group)"
-                (onClick)="confirmDelete(node.group)"
+                (onClick)="confirmDeleteGroup(node.group)"
               />
             </span>
           </div>
@@ -75,6 +84,26 @@
                       [last]="$last"
                       (moved)="move(node.group.pkid, item.pkid, $event)"
                     />
+                    <p-button
+                      class="edit-btn"
+                      icon="pi pi-pencil"
+                      [text]="true"
+                      [rounded]="true"
+                      severity="info"
+                      [ariaLabel]="'編輯項目 ' + menuLabel(item)"
+                      (onClick)="itemDialog.set({ item, groupPkid: item.menuGroupPkid })"
+                    />
+                    <p-button
+                      class="delete-btn"
+                      icon="pi pi-trash"
+                      [text]="true"
+                      [rounded]="true"
+                      severity="danger"
+                      [ariaLabel]="'刪除項目 ' + menuLabel(item)"
+                      [disabled]="item.isProtected"
+                      [attr.title]="item.isProtected ? protectedMessage : null"
+                      (onClick)="confirmDeleteItem(item)"
+                    />
                   </span>
                 </li>
               }
@@ -95,6 +124,18 @@
     [group]="dialog.group"
     (saved)="onGroupSaved($event)"
     (closed)="groupDialog.set(null)"
+    (outdated)="load()"
+  />
+}
+
+@if (itemDialog(); as dialog) {
+  <app-menu-item-dialog
+    [item]="dialog.item"
+    [groupPkid]="dialog.groupPkid"
+    [groups]="groups()"
+    [items]="items()"
+    (saved)="onItemSaved($event)"
+    (closed)="itemDialog.set(null)"
     (outdated)="load()"
   />
 }

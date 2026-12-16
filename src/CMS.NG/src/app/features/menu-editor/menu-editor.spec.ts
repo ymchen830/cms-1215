@@ -6,6 +6,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
 import { environment } from '@env/environment';
 import { MessageService } from 'primeng/api';
+import { adminGuard } from '../../core/auth/admin.guard';
 import { storeTestProfile } from '../../core/auth/auth.testing';
 import { MenuGroup } from '../../core/menu/menu-group.model';
 import { MenuItem } from '../../core/menu/menu-item.model';
@@ -97,6 +98,9 @@ describe('MenuEditor', () => {
           { path: 'courses', component: PageStub },
           { path: 'partners', component: PageStub },
           { path: 'menu-editor', component: PageStub },
+          // Not in the menu yet:
+          { path: 'reports', component: PageStub },
+          { path: 'app-users', canActivate: [adminGuard], component: PageStub },
         ]),
         provideNoopAnimations(),
         provideHttpClient(),
@@ -169,7 +173,12 @@ describe('MenuEditor', () => {
     (container!.querySelector(`${selector} button`) as HTMLButtonElement).click();
     fixture.detectChanges();
   };
-  const dialog = () => el().querySelector('.p-dialog');
+  const dialog = () => document.body.querySelector('.p-dialog:not(.p-confirmdialog)');
+  /** Lets a dialog or dropdown finish opening or closing. PrimeNG logs an error when a dialog does both in one tick. */
+  const settle = async () => {
+    await new Promise((resolve) => setTimeout(resolve));
+    fixture.detectChanges();
+  };
   const field = (label: string) => {
     const labels = Array.from(dialog()!.querySelectorAll('label'));
     const id = labels.find((l) => text(l).startsWith(label))!.htmlFor;
@@ -440,15 +449,16 @@ describe('MenuEditor', () => {
 
   // ---------- Delete ----------
 
-  const confirmBox = () => el().querySelector('.p-confirmdialog');
+  const confirmBox = () => document.body.querySelector('.p-confirmdialog');
   const answerConfirm = (button: 'accept' | 'reject') => {
     (confirmBox()!.querySelector(`.p-confirmdialog-${button}-button`) as HTMLButtonElement).click();
     fixture.detectChanges();
   };
 
-  it('asks before deleting, and does nothing when cancelled', () => {
+  it('asks before deleting, and does nothing when cancelled', async () => {
     startLoaded();
     click(row('封存 Archive'), '.delete-btn');
+    await settle();
 
     expect(text(confirmBox())).toContain('確定要刪除群組「封存 Archive」？');
     answerConfirm('reject');
@@ -464,9 +474,10 @@ describe('MenuEditor', () => {
     expect(text(confirmBox())).toContain('「<b>粗</b> <img src=x>」');
   });
 
-  it('deletes after confirming, then reloads the tree and the sidebar', () => {
+  it('deletes after confirming, then reloads the tree and the sidebar', async () => {
     startLoaded();
     click(row('封存 Archive'), '.delete-btn');
+    await settle();
     answerConfirm('accept');
     http.expectOne({ method: 'DELETE', url: `${GROUPS_URL}/4` }).flush(null, { status: 204, statusText: 'No Content' });
 
@@ -474,9 +485,10 @@ describe('MenuEditor', () => {
     expect(messages.add).toHaveBeenCalledWith(jasmine.objectContaining({ severity: 'success' }));
   });
 
-  it('reloads the sidebar when the user has left the page before the delete is answered', () => {
+  it('reloads the sidebar when the user has left the page before the delete is answered', async () => {
     startLoaded();
     click(row('封存 Archive'), '.delete-btn');
+    await settle();
     answerConfirm('accept');
     const request = http.expectOne({ method: 'DELETE', url: `${GROUPS_URL}/4` });
 
@@ -490,9 +502,10 @@ describe('MenuEditor', () => {
     [409, '此群組底下還有項目，請先移走或刪除'],
     [404, '找不到此群組，可能已被刪除'],
   ] as const) {
-    it(`explains a ${status} on delete and fetches the tree again`, () => {
+    it(`explains a ${status} on delete and fetches the tree again`, async () => {
       startLoaded();
       click(row('課程管理 Course'), '.delete-btn');
+      await settle();
       answerConfirm('accept');
       http.expectOne({ method: 'DELETE', url: `${GROUPS_URL}/3` }).flush({}, { status, statusText: 'x' });
       fixture.detectChanges();
@@ -502,4 +515,444 @@ describe('MenuEditor', () => {
       answerTree();
     });
   }
+
+  // ---------- Item dialog ----------
+
+  const PROTECTED = '「選單編輯」是管理選單的唯一入口，不能停用或刪除';
+
+  const addItem = async (groupLabel: string) => {
+    click(row(groupLabel), '.add-item-btn');
+    await settle();
+  };
+  const editItem = async (label: string) => {
+    click(row(label), '.edit-btn');
+    await settle();
+    http.match((r) => r.url.endsWith('/rowaudit')).forEach((r) => r.flush([]));
+    fixture.detectChanges();
+  };
+  /** Opens or closes a dropdown of the dialog. */
+  const toggle = async (label: string) => {
+    field(label).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await settle();
+  };
+  const optionsOf = async (label: string) => {
+    await toggle(label);
+    return Array.from(document.body.querySelectorAll<HTMLElement>('.p-select-option'));
+  };
+  const pick = async (label: string, option: string) => {
+    (await optionsOf(label)).find((o) => text(o) === option)!.click();
+    fixture.detectChanges();
+    await settle();
+  };
+  const alertText = () => text(dialog()!.querySelector('[role="alert"]'));
+  const errors = () => Array.from(dialog()!.querySelectorAll('.error')).map(text);
+
+  it('adds an item to the group it was started from, and shows it there at once, last', async () => {
+    startLoaded();
+    await addItem('課程管理 Course');
+    expect(text(dialog()!.querySelector('.p-dialog-title'))).toBe('新增項目');
+    expect(dialog()!.querySelector('app-row-audit-badge')).toBeNull();
+    expect(Array.from(dialog()!.querySelectorAll('label')).map((l) => text(l).replace(' *', ''))).toEqual([
+      '所屬群組',
+      '中文標籤',
+      '英文標籤',
+      '頁面路由',
+      '圖示',
+      '啟用',
+    ]);
+    expect(text(field('所屬群組'))).toBe('課程管理 Course');
+
+    type('中文標籤', ' 報表 ');
+    type('英文標籤', ' Report ');
+    await pick('頁面路由', '/reports');
+    await pickIcon('chart-bar');
+    await settle();
+    submit();
+
+    const request = http.expectOne({ method: 'POST', url: ITEMS_URL });
+    expect(request.request.body).toEqual({
+      pkid: 0,
+      menuGroupPkid: 3,
+      labelZh: '報表',
+      labelEn: 'Report',
+      route: '/reports',
+      icon: 'pi pi-chart-bar',
+      isActive: true,
+    });
+    expect(dialog()).withContext('open until the API answers').not.toBeNull();
+
+    request.flush(item(10, 3, '報表', 'Report', '/reports', { authorizedRoleCount: 0 }));
+    fixture.detectChanges();
+    expect(dialog()).toBeNull();
+    expect(tree().slice(3, 5)).toEqual([
+      '- 講座 Seminar /seminars [已停用] [尚未授權] [頁面不存在]',
+      '- 報表 Report /reports [尚未授權]',
+    ]);
+    expect(messages.add).toHaveBeenCalledWith(jasmine.objectContaining({ severity: 'success' }));
+    expectReloaded();
+  });
+
+  it('offers only pages that no item uses yet, and marks the ones for Admin', async () => {
+    startLoaded();
+    await addItem('封存 Archive');
+
+    expect((await optionsOf('頁面路由')).map(text)).toEqual(['/reports', '/app-users 此頁僅限 Admin 使用']);
+  });
+
+  it('does not offer a page that is used in another case, as the API would refuse it', async () => {
+    start();
+    answerTree(GROUPS, [...ITEMS, item(11, 3, '報表', 'Report', '/Reports')]);
+    await addItem('封存 Archive');
+
+    expect((await optionsOf('頁面路由')).map(text)).toEqual(['/app-users 此頁僅限 Admin 使用']);
+  });
+
+  it('edits an item, starting from its current values', async () => {
+    startLoaded();
+    await editItem('合作廠商 Partner');
+    expect(text(dialog()!.querySelector('.p-dialog-title'))).toBe('編輯項目');
+    expect(field('中文標籤').value).toBe('合作廠商');
+    expect(field('英文標籤').value).toBe('Partner');
+    expect(text(field('頁面路由'))).toBe('/partners');
+    expect(text(field('圖示'))).toBe('star');
+    expect(field('啟用').checked).toBeFalse();
+
+    type('中文標籤', '廠商');
+    field('啟用').click();
+    submit();
+
+    const request = http.expectOne({ method: 'PUT', url: ITEMS_URL });
+    expect(request.request.body).toEqual({
+      pkid: 5,
+      menuGroupPkid: 3,
+      labelZh: '廠商',
+      labelEn: 'Partner',
+      route: '/partners',
+      icon: 'pi pi-star',
+      isActive: true,
+    });
+    request.flush(item(5, 3, '廠商', 'Partner', '/partners'));
+    fixture.detectChanges();
+    expect(tree()[2]).withContext('same place').toBe('- 廠商 Partner /partners');
+    expectReloaded();
+  });
+
+  it('keeps showing a route whose page no longer exists, marked 頁面不存在', async () => {
+    startLoaded();
+    await editItem('講座 Seminar');
+    expect(text(field('頁面路由'))).toBe('/seminars 頁面不存在');
+
+    expect((await optionsOf('頁面路由')).map(text)).toEqual([
+      '/seminars 頁面不存在',
+      '/reports',
+      '/app-users 此頁僅限 Admin 使用',
+    ]);
+    await toggle('頁面路由');
+    submit();
+
+    expect(http.expectOne({ method: 'PUT', url: ITEMS_URL }).request.body.route).toBe('/seminars');
+  });
+
+  it('moves an item to another group, last, before the reload is done', async () => {
+    startLoaded();
+    await editItem('課程 Course');
+    await pick('所屬群組', '系統管理 Admin');
+    submit();
+
+    const request = http.expectOne({ method: 'PUT', url: ITEMS_URL });
+    expect(request.request.body.menuGroupPkid).toBe(2);
+    request.flush(item(7, 2, '課程', 'Course', '/courses', { sortOrder: 10 }));
+    fixture.detectChanges();
+
+    expect(tree()).toEqual([
+      '課程管理 Course',
+      '- 合作廠商 Partner /partners [已停用]',
+      '- 講座 Seminar /seminars [已停用] [尚未授權] [頁面不存在]',
+      '系統管理 Admin',
+      '- 選單編輯 Menu Editor /menu-editor [尚未授權]',
+      '- 課程 Course /courses',
+      '封存 Archive [已停用]',
+    ]);
+  });
+
+  it('offers every group to an ordinary item, and says which are inactive', async () => {
+    startLoaded();
+    await editItem('課程 Course');
+
+    const options = await optionsOf('所屬群組');
+    expect(options.map(text)).toEqual(['課程管理 Course', '系統管理 Admin', '封存 Archive（已停用）']);
+    expect(options.some((o) => o.classList.contains('p-disabled'))).toBeFalse();
+  });
+
+  it('names the missing item fields and sends nothing', async () => {
+    startLoaded();
+    await addItem('課程管理 Course');
+    type('中文標籤', '   ');
+    submit();
+
+    expect(errors()).toEqual(['中文標籤為必填', '英文標籤為必填', '頁面路由為必填', '圖示為必填']);
+    http.expectNone({ method: 'POST', url: ITEMS_URL });
+  });
+
+  it('explains a route that was taken meanwhile, and no longer offers it', async () => {
+    startLoaded();
+    await editItem('合作廠商 Partner');
+    await pick('頁面路由', '/reports');
+    submit();
+    http
+      .expectOne({ method: 'PUT', url: ITEMS_URL })
+      .flush({ message: '此頁面已在選單中' }, { status: 409, statusText: 'Conflict' });
+    fixture.detectChanges();
+    answerTree(GROUPS, [...ITEMS, item(11, 3, '報表', 'Report', '/reports')]);
+    await settle();
+
+    expect(alertText()).toBe('此頁面已在選單中');
+    expect(text(field('頁面路由'))).not.toContain('/reports');
+    submit();
+    expect(errors()).toEqual(['頁面路由為必填']);
+    http.expectNone({ method: 'PUT', url: ITEMS_URL });
+    http.expectNone(SIDEBAR_URL);
+    expect((await optionsOf('頁面路由')).map(text)).toEqual(['/partners', '/app-users 此頁僅限 Admin 使用']);
+  });
+
+  it('asks for another group when the chosen one was deleted meanwhile', async () => {
+    startLoaded();
+    await editItem('課程 Course');
+    await pick('所屬群組', '封存 Archive（已停用）');
+    submit();
+    http.expectOne({ method: 'PUT', url: ITEMS_URL }).flush({}, { status: 400, statusText: 'Bad Request' });
+    fixture.detectChanges();
+    answerTree(GROUPS.slice(0, 2));
+    await settle();
+
+    expect(alertText()).toBe('輸入資料有誤');
+    submit();
+    expect(errors()).toEqual(['所屬群組為必填']);
+  });
+
+  for (const [status, body, message] of [
+    [400, {}, '輸入資料有誤'],
+    [404, {}, '找不到此項目，可能已被刪除'],
+    [409, { message: PROTECTED }, PROTECTED],
+  ] as const) {
+    it(`explains a ${status} in the item dialog and fetches the tree again`, async () => {
+      startLoaded();
+      await editItem('課程 Course');
+      type('中文標籤', '改了');
+      submit();
+      http.expectOne({ method: 'PUT', url: ITEMS_URL }).flush(body, { status, statusText: 'x' });
+      fixture.detectChanges();
+
+      expect(alertText()).toBe(message);
+      answerTree();
+      expect(field('中文標籤').value).toBe('改了');
+    });
+  }
+
+  it('can try again when saving an item fails', async () => {
+    startLoaded();
+    await editItem('課程 Course');
+    submit();
+    http.expectOne({ method: 'PUT', url: ITEMS_URL }).error(new ProgressEvent('error'));
+    fixture.detectChanges();
+    expect(alertText()).toBe('無法儲存項目資料');
+
+    submit();
+    http.expectOne({ method: 'PUT', url: ITEMS_URL }).flush(ITEMS[0]);
+    expectReloaded();
+  });
+
+  it('cancels the item dialog without saving', async () => {
+    startLoaded();
+    await editItem('課程 Course');
+    type('中文標籤', '改了');
+    click(dialog(), '.cancel-btn');
+
+    expect(dialog()).toBeNull();
+    http.expectNone({ method: 'PUT', url: ITEMS_URL });
+  });
+
+  it('reloads the sidebar when the user has left the page before the item is saved', async () => {
+    startLoaded();
+    await editItem('課程 Course');
+    submit();
+    const request = http.expectOne({ method: 'PUT', url: ITEMS_URL });
+
+    fixture.destroy();
+    TestBed.inject(NgZone).run(() => request.flush(ITEMS[0]));
+
+    http.expectOne(SIDEBAR_URL);
+  });
+
+  it('locks what would make the Menu Editor unreachable, says why, and still saves the rest', async () => {
+    startLoaded();
+    await editItem('選單編輯 Menu Editor');
+
+    expect(field('啟用').disabled).toBeTrue();
+    expect(field('頁面路由').getAttribute('aria-disabled')).toBe('true');
+    expect(text(dialog())).toContain(PROTECTED);
+    const options = await optionsOf('所屬群組');
+    expect(options.map((o) => [text(o), o.classList.contains('p-disabled')])).toEqual([
+      ['課程管理 Course', false],
+      ['系統管理 Admin', false],
+      ['封存 Archive（已停用）', true],
+    ]);
+    options[0].click();
+    await settle();
+
+    type('英文標籤', 'Menus');
+    submit();
+    expect(http.expectOne({ method: 'PUT', url: ITEMS_URL }).request.body).toEqual({
+      pkid: 9,
+      menuGroupPkid: 3,
+      labelZh: '選單編輯',
+      labelEn: 'Menus',
+      route: '/menu-editor',
+      icon: 'pi pi-star',
+      isActive: true,
+    });
+  });
+
+  it('leaves everything free for other items', async () => {
+    startLoaded();
+    await editItem('課程 Course');
+
+    expect(field('啟用').disabled).toBeFalse();
+    expect(field('頁面路由').getAttribute('aria-disabled')).not.toBe('true');
+    expect(text(dialog())).not.toContain('唯一入口');
+  });
+
+  it('shows the change history of an item when editing', async () => {
+    startLoaded();
+    click(row('課程 Course'), '.edit-btn');
+    await settle();
+
+    const request = http.expectOne((r) => r.url === `${environment.apiUrl}/rowaudit`);
+    expect(request.request.params.get('tableName')).toBe('MenuItem');
+    expect(request.request.params.get('pkid')).toBe('7');
+  });
+
+  // ---------- Delete an item ----------
+
+  /** Asks to delete, and answers once the question is fully open. */
+  const deleteItem = async (label: string, button: 'accept' | 'reject') => {
+    click(row(label), '.delete-btn');
+    await settle();
+    const box = document.body.querySelector('.p-confirmdialog')!;
+    const question = text(box);
+    (box.querySelector(`.p-confirmdialog-${button}-button`) as HTMLButtonElement).click();
+    await settle();
+    return question;
+  };
+
+  it('warns that the authorizations go too before deleting an item, and does nothing when cancelled', async () => {
+    startLoaded();
+
+    expect(await deleteItem('課程 Course', 'reject')).toContain('確定要刪除項目「課程 Course」？相關的角色授權會一併刪除。');
+
+    http.expectNone({ method: 'DELETE', url: `${ITEMS_URL}/7` });
+  });
+
+  it('deletes an item after confirming, at once on screen, then reloads the tree and the sidebar', async () => {
+    startLoaded();
+    await deleteItem('課程 Course', 'accept');
+    http.expectOne({ method: 'DELETE', url: `${ITEMS_URL}/7` }).flush(null, { status: 204, statusText: 'No Content' });
+    fixture.detectChanges();
+
+    expect(tree().slice(0, 2)).toEqual(['課程管理 Course', '- 合作廠商 Partner /partners [已停用]']);
+    expectReloaded();
+    expect(messages.add).toHaveBeenCalledWith(jasmine.objectContaining({ severity: 'success' }));
+  });
+
+  for (const [status, body, detail] of [
+    [409, { message: PROTECTED }, PROTECTED],
+    [404, {}, '找不到此項目，可能已被刪除'],
+  ] as const) {
+    it(`explains a ${status} on deleting an item and fetches the tree again`, async () => {
+      startLoaded();
+      await deleteItem('課程 Course', 'accept');
+      http.expectOne({ method: 'DELETE', url: `${ITEMS_URL}/7` }).flush(body, { status, statusText: 'x' });
+      fixture.detectChanges();
+
+      expect(messages.add).toHaveBeenCalledOnceWith(jasmine.objectContaining({ severity: 'error', detail }));
+      http.expectNone(SIDEBAR_URL);
+      answerTree();
+    });
+  }
+
+  it('does not let the Menu Editor be deleted, and says why', () => {
+    startLoaded();
+    const button = row('選單編輯 Menu Editor').querySelector('.delete-btn')!;
+
+    expect(button.querySelector('button')!.disabled).toBeTrue();
+    expect(button.getAttribute('title')).toBe(PROTECTED);
+    expect(row('課程 Course').querySelector<HTMLButtonElement>('.delete-btn button')!.disabled).toBeFalse();
+  });
+
+  // ---------- Item changes while orders are being saved ----------
+
+  describe('while one order of a group is being saved and the next one waits', () => {
+    const orderRequest = () => http.expectOne({ method: 'PUT', url: `${ITEMS_URL}/order` });
+    const labels = () => tree().map((line) => line.split(' ').slice(0, line.startsWith('-') ? 2 : 1).join(' '));
+    let first: ReturnType<typeof orderRequest>;
+
+    beforeEach(() => {
+      startLoaded();
+      for (let press = 0; press < 2; press++) {
+        (row('課程 Course').querySelector('button[aria-label^="下移"]') as HTMLButtonElement).click();
+        fixture.detectChanges();
+      }
+      first = orderRequest();
+      expect(first.request.body.pkids).toEqual([5, 7, 8]);
+      expect(labels().slice(0, 4)).toEqual(['課程管理', '- 合作廠商', '- 講座', '- 課程']);
+    });
+
+    const finishFirst = () => {
+      first.flush(null, { status: 204, statusText: 'No Content' });
+      fixture.detectChanges();
+    };
+
+    it('leaves a deleted item out of the next order', async () => {
+      await deleteItem('合作廠商 Partner', 'accept');
+      http.expectOne({ method: 'DELETE', url: `${ITEMS_URL}/5` }).flush(null, { status: 204, statusText: 'No Content' });
+      finishFirst();
+
+      expect(orderRequest().request.body).toEqual({ menuGroupPkid: 3, pkids: [8, 7] });
+      expect(labels().slice(0, 4)).toEqual(['課程管理', '- 講座', '- 課程', '系統管理']);
+    });
+
+    it('puts a new item last in the next order', async () => {
+      await addItem('課程管理 Course');
+      type('中文標籤', '報表');
+      type('英文標籤', 'Report');
+      await pick('頁面路由', '/reports');
+      await pickIcon('chart-bar');
+      await settle();
+      submit();
+      http.expectOne({ method: 'POST', url: ITEMS_URL }).flush(item(10, 3, '報表', 'Report', '/reports'));
+      finishFirst();
+
+      expect(orderRequest().request.body).toEqual({ menuGroupPkid: 3, pkids: [5, 8, 7, 10] });
+      expect(labels().slice(0, 5)).toEqual(['課程管理', '- 合作廠商', '- 講座', '- 課程', '- 報表']);
+    });
+
+    it('leaves a moved item out of the next order, and last in its new group', async () => {
+      await editItem('課程 Course');
+      await pick('所屬群組', '系統管理 Admin');
+      submit();
+      http.expectOne({ method: 'PUT', url: ITEMS_URL }).flush(item(7, 2, '課程', 'Course', '/courses'));
+      fixture.detectChanges();
+      const moved = ['課程管理', '- 合作廠商', '- 講座', '系統管理', '- 選單編輯', '- 課程', '封存'];
+      expect(labels()).toEqual(moved);
+      finishFirst();
+
+      const next = orderRequest();
+      expect(next.request.body).toEqual({ menuGroupPkid: 3, pkids: [5, 8] });
+      next.flush(null, { status: 204, statusText: 'No Content' });
+      fixture.detectChanges();
+      expect(labels()).toEqual(moved);
+    });
+  });
 });

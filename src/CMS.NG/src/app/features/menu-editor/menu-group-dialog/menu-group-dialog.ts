@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject, input, output, signal } from '@angular/core';
-import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
@@ -12,10 +12,7 @@ import { MenuService } from '../../../core/menu/menu.service';
 import { RowAuditBadgeComponent } from '../../../core/row-audit/row-audit-badge';
 import { IconPicker } from '../icon-picker/icon-picker';
 import { GROUP_NOT_FOUND, PROTECTED } from '../menu-editor.messages';
-
-/** Like Validators.required, but spaces alone do not count, as in the API. */
-const notBlank = (control: AbstractControl<string>): ValidationErrors | null =>
-  control.value.trim() ? null : { required: true };
+import { notBlank } from '../not-blank';
 
 /** Adds or edits a menu group. Open while it exists; the parent removes it on (saved) and (closed). */
 @Component({

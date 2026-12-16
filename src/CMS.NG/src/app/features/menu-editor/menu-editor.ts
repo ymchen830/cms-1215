@@ -16,8 +16,9 @@ import { menuPagesByRoute } from '../../core/menu/menu-pages';
 import { MenuTags } from '../../core/menu/menu-tags';
 import { menuTree } from '../../core/menu/menu-tree';
 import { MenuService } from '../../core/menu/menu.service';
-import { GROUP_HAS_ITEMS, GROUP_NOT_FOUND } from './menu-editor.messages';
+import { GROUP_HAS_ITEMS, GROUP_NOT_FOUND, ITEM_NOT_FOUND, PROTECTED } from './menu-editor.messages';
 import { MenuGroupDialog } from './menu-group-dialog/menu-group-dialog';
+import { MenuItemDialog } from './menu-item-dialog/menu-item-dialog';
 import { MoveButtons } from './move-buttons/move-buttons';
 
 /** A new order of the groups (groupPkid null) or of the items in one group. */
@@ -26,9 +27,10 @@ interface MenuOrder {
   pkids: number[];
 }
 
-/** Rows the order does not know, added since, go last. */
-function inOrder<T extends { pkid: number }>(rows: T[], { pkids }: MenuOrder): T[] {
-  const place = (row: T) => (pkids.includes(row.pkid) ? pkids.indexOf(row.pkid) : pkids.length);
+/** Rows the order does not know go last: added since, or (items) in another group, also when moved there since. */
+function inOrder<T extends { pkid: number; menuGroupPkid?: number }>(rows: T[], { groupPkid, pkids }: MenuOrder): T[] {
+  const place = (row: T) =>
+    (row.menuGroupPkid ?? null) === groupPkid && pkids.includes(row.pkid) ? pkids.indexOf(row.pkid) : pkids.length;
   return [...rows].sort((a, b) => place(a) - place(b));
 }
 
@@ -41,7 +43,7 @@ const escapeHtml = (value: string): string =>
  */
 @Component({
   selector: 'app-menu-editor',
-  imports: [ButtonModule, TagModule, ConfirmDialogModule, MenuGroupDialog, MenuTags, MoveButtons],
+  imports: [ButtonModule, TagModule, ConfirmDialogModule, MenuGroupDialog, MenuItemDialog, MenuTags, MoveButtons],
   providers: [ConfirmationService],
   templateUrl: './menu-editor.html',
   styleUrl: './menu-editor.scss',
@@ -56,10 +58,11 @@ export class MenuEditor implements OnInit {
   private readonly appInjector = inject(EnvironmentInjector);
 
   protected readonly menuLabel = menuLabel;
+  protected readonly protectedMessage = PROTECTED;
   private readonly pages = menuPagesByRoute(inject(Router).config);
 
-  private readonly groups = signal<MenuGroup[]>([]);
-  private readonly items = signal<MenuItem[]>([]);
+  protected readonly groups = signal<MenuGroup[]>([]);
+  protected readonly items = signal<MenuItem[]>([]);
   /**
    * Orders on screen that are not saved yet; the first one is being saved. "groups" and "items" keep the saved
    * order, so an order that cannot be saved disappears from the tree by taking it out of this list.
@@ -80,6 +83,8 @@ export class MenuEditor implements OnInit {
 
   /** The open group dialog: "group" is the one to edit, null adds one. */
   protected readonly groupDialog = signal<{ group: MenuGroup | null } | null>(null);
+  /** The open item dialog: "item" is the one to edit, null adds one to the group. */
+  protected readonly itemDialog = signal<{ item: MenuItem | null; groupPkid: number } | null>(null);
 
   ngOnInit(): void {
     this.load();
@@ -118,6 +123,19 @@ export class MenuEditor implements OnInit {
     this.load();
   }
 
+  /** The dialog has reloaded the sidebar. */
+  protected onItemSaved(item: MenuItem): void {
+    this.itemDialog.set(null);
+    // As with a group, show it at once. A new item, or one that moved to another group, is the last one there.
+    this.items.update((items) =>
+      items.some((i) => i.pkid === item.pkid && i.menuGroupPkid === item.menuGroupPkid)
+        ? items.map((i) => (i.pkid === item.pkid ? item : i))
+        : [...items.filter((i) => i.pkid !== item.pkid), item],
+    );
+    this.messages.add({ severity: 'success', summary: '儲存成功', detail: `項目「${menuLabel(item)}」已儲存` });
+    this.load();
+  }
+
   /** Moves a group (groupPkid null), or an item within its group, one place up or down. */
   protected move(groupPkid: number | null, pkid: number, step: -1 | 1): void {
     const tree = this.tree();
@@ -139,11 +157,15 @@ export class MenuEditor implements OnInit {
 
   /** One at a time: two requests under way could be carried out in the wrong order. */
   private saveNextOrder(): void {
-    const order = this.unsavedOrders().at(0);
-    if (!order) {
+    const next = this.unsavedOrders().at(0);
+    if (!next) {
       return;
     }
-    const { groupPkid, pkids } = order;
+    // Rows may have been added, deleted or moved since the button was pressed; the API wants exactly the current ones.
+    const { groupPkid } = next;
+    const rows = groupPkid === null ? this.groups() : this.items().filter((item) => item.menuGroupPkid === groupPkid);
+    const pkids = inOrder<MenuGroup | MenuItem>(rows, next).map((row) => row.pkid);
+    const order: MenuOrder = { groupPkid, pkids };
     const call = groupPkid === null ? this.groupService.reorder(pkids) : this.itemService.reorder(groupPkid, pkids);
     call.subscribe({
       next: () => {
@@ -196,45 +218,60 @@ export class MenuEditor implements OnInit {
     );
   }
 
-  protected confirmDelete(group: MenuGroup): void {
+  protected confirmDeleteGroup(group: MenuGroup): void {
+    this.confirmDelete(`確定要刪除群組「${escapeHtml(menuLabel(group))}」？`, () => this.deleteGroup(group));
+  }
+
+  protected confirmDeleteItem(item: MenuItem): void {
+    this.confirmDelete(`確定要刪除項目「${escapeHtml(menuLabel(item))}」？相關的角色授權會一併刪除。`, () => this.deleteItem(item));
+  }
+
+  /** The message is shown as HTML. */
+  private confirmDelete(message: string, accept: () => void): void {
     this.confirmation.confirm({
       header: '確認刪除',
       icon: 'pi pi-exclamation-triangle',
-      message: `確定要刪除群組「${escapeHtml(menuLabel(group))}」？`,
+      message,
       acceptLabel: '刪除',
       rejectLabel: '取消',
       acceptButtonProps: { severity: 'danger' },
       rejectButtonProps: { severity: 'secondary', outlined: true },
-      accept: () => this.delete(group),
+      accept,
     });
   }
 
-  private delete(group: MenuGroup): void {
+  private deleteGroup(group: MenuGroup): void {
     this.groupService.delete(group.pkid).subscribe({
-      next: () => {
-        this.messages.add({ severity: 'success', summary: '刪除成功', detail: `群組「${menuLabel(group)}」已刪除` });
-        this.load();
-        this.sidebar.reload();
-      },
-      error: (err: HttpErrorResponse) => {
-        if (!isServerError(err)) {
-          this.messages.add({ severity: 'error', summary: '刪除失敗', detail: this.deleteErrorText(err) });
-        }
-        if (err.status === 404 || err.status === 409) {
-          this.load(); // someone else may have changed the menu
-        }
-      },
+      next: () => this.onDeleted(`群組「${menuLabel(group)}」已刪除`),
+      error: (err: HttpErrorResponse) =>
+        this.onDeleteFailed(err, { 404: GROUP_NOT_FOUND, 409: GROUP_HAS_ITEMS }, '無法刪除群組'),
     });
   }
 
-  private deleteErrorText(err: HttpErrorResponse): string {
-    switch (err.status) {
-      case 404:
-        return GROUP_NOT_FOUND;
-      case 409:
-        return GROUP_HAS_ITEMS;
-      default:
-        return '無法刪除群組';
+  private deleteItem(item: MenuItem): void {
+    this.itemService.delete(item.pkid).subscribe({
+      next: () => {
+        // At once: an order that is still to be saved must not include it.
+        this.items.update((items) => items.filter((i) => i.pkid !== item.pkid));
+        this.onDeleted(`項目「${menuLabel(item)}」已刪除`);
+      },
+      error: (err: HttpErrorResponse) =>
+        this.onDeleteFailed(err, { 404: ITEM_NOT_FOUND, 409: PROTECTED }, '無法刪除項目'),
+    });
+  }
+
+  private onDeleted(detail: string): void {
+    this.messages.add({ severity: 'success', summary: '刪除成功', detail });
+    this.load();
+    this.sidebar.reload();
+  }
+
+  private onDeleteFailed(err: HttpErrorResponse, reasons: Record<number, string>, otherwise: string): void {
+    if (!isServerError(err)) {
+      this.messages.add({ severity: 'error', summary: '刪除失敗', detail: reasons[err.status] ?? otherwise });
+    }
+    if (err.status === 404 || err.status === 409) {
+      this.load(); // someone else may have changed the menu
     }
   }
 
