@@ -83,19 +83,20 @@ describe('adminGuard', () => {
 
 describe('app routes', () => {
   const flatten = (list: Route[]): Route[] => list.flatMap((r) => [r, ...flatten(r.children ?? [])]);
+  const ADMIN_PAGES = /^(app-roles|app-users|publish-statuses|menu-authorization)(\/|$)/;
   const all = flatten(routes).filter((r) => r.path && r.loadComponent);
 
   it('guards every 系統管理 Admin page with adminGuard', () => {
-    const adminPages = all.filter((r) => /^(app-roles|app-users|publish-statuses)(\/|$)/.test(r.path!));
+    const adminPages = all.filter((r) => ADMIN_PAGES.test(r.path!));
 
-    expect(adminPages.length).toBe(12);
+    expect(adminPages.length).toBe(13);
     for (const route of adminPages) {
       expect(route.canActivate).withContext(route.path!).toContain(adminGuard);
     }
   });
 
   it('leaves the other pages open to every signed-in user', () => {
-    const others = all.filter((r) => !/^(app-roles|app-users|publish-statuses)(\/|$)/.test(r.path!));
+    const others = all.filter((r) => !ADMIN_PAGES.test(r.path!));
 
     expect(others.map((r) => r.path)).toContain('profile');
     expect(others.map((r) => r.path)).toContain('courses');
