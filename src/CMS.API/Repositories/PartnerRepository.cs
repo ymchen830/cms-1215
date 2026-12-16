@@ -1,11 +1,14 @@
+using System.Data;
 using CMS.API.Infrastructure;
 using CMS.API.Models;
 using Dapper;
 
 namespace CMS.API.Repositories;
 
-public class PartnerRepository(IDbConnectionFactory connectionFactory) : IPartnerRepository
+public class PartnerRepository(IDbConnectionFactory connectionFactory, IRowAuditWriter audit) : IPartnerRepository
 {
+    private const string TableName = "Partner";
+
     private const string SelectSql = """
         SELECT p.pkid AS Pkid,
                p.Name,
@@ -54,8 +57,7 @@ public class PartnerRepository(IDbConnectionFactory connectionFactory) : IPartne
     public async Task<Partner?> GetByIdAsync(short pkid)
     {
         using var connection = connectionFactory.CreateConnection();
-        return await connection.QuerySingleOrDefaultAsync<Partner>(
-            SelectSql + " WHERE p.pkid = @Pkid", new { Pkid = pkid });
+        return await GetByIdAsync(connection, null, pkid);
     }
 
     public async Task<IEnumerable<PartnerLookup>> GetLookupAsync()
@@ -74,8 +76,12 @@ public class PartnerRepository(IDbConnectionFactory connectionFactory) : IPartne
             """;
 
         using var connection = connectionFactory.CreateConnection();
-        var pkid = await connection.ExecuteScalarAsync<short>(sql, Normalize(request));
-        return await connection.QuerySingleAsync<Partner>(SelectSql + " WHERE p.pkid = @Pkid", new { Pkid = pkid });
+        using var transaction = await connection.OpenTransactionAsync();
+        var pkid = await connection.ExecuteScalarAsync<short>(sql, Normalize(request), transaction);
+        var created = (await GetByIdAsync(connection, transaction, pkid))!;
+        await audit.LogInsertAsync(transaction, TableName, created);
+        transaction.Commit();
+        return created;
     }
 
     public async Task<bool> UpdateAsync(PartnerRequest request)
@@ -92,15 +98,37 @@ public class PartnerRepository(IDbConnectionFactory connectionFactory) : IPartne
             """;
 
         using var connection = connectionFactory.CreateConnection();
-        return await connection.ExecuteAsync(sql, Normalize(request)) > 0;
+        using var transaction = await connection.OpenTransactionAsync();
+        var before = await GetByIdAsync(connection, transaction, request.Pkid);
+        if (before is null || await connection.ExecuteAsync(sql, Normalize(request), transaction) == 0)
+        {
+            return false; // disposing the uncommitted transaction rolls it back
+        }
+
+        var after = (await GetByIdAsync(connection, transaction, request.Pkid))!;
+        await audit.LogUpdateAsync(transaction, TableName, before, after);
+        transaction.Commit();
+        return true;
     }
 
     public async Task<bool> DeleteAsync(short pkid)
     {
         using var connection = connectionFactory.CreateConnection();
-        return await connection.ExecuteAsync(
-            "DELETE FROM dbo.Partner WHERE pkid = @Pkid;", new { Pkid = pkid }) > 0;
+        using var transaction = await connection.OpenTransactionAsync();
+        var deleted = await GetByIdAsync(connection, transaction, pkid);
+        if (deleted is null || await connection.ExecuteAsync(
+                "DELETE FROM dbo.Partner WHERE pkid = @Pkid;", new { Pkid = pkid }, transaction) == 0)
+        {
+            return false;
+        }
+
+        await audit.LogDeleteAsync(transaction, TableName, deleted);
+        transaction.Commit();
+        return true;
     }
+
+    private static Task<Partner?> GetByIdAsync(IDbConnection connection, IDbTransaction? transaction, short pkid) =>
+        connection.QuerySingleOrDefaultAsync<Partner>(SelectSql + " WHERE p.pkid = @Pkid", new { Pkid = pkid }, transaction);
 
     /// <summary>Saves a blank ImageFilename as NULL.</summary>
     private static object Normalize(PartnerRequest r) => new

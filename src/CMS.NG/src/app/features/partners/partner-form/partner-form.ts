@@ -6,6 +6,7 @@ import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
+import { RowAuditBadgeComponent } from '../../../core/row-audit/row-audit-badge';
 import { PartnerRequest } from '../partner.model';
 import { PartnerService } from '../partner.service';
 
@@ -16,7 +17,7 @@ const REQUIRED_TEXT: FieldName[] = ['name', 'appKey', 'nameOnPartnerMenu', 'name
 
 @Component({
   selector: 'app-partner-form',
-  imports: [ReactiveFormsModule, ButtonModule, InputTextModule, InputNumberModule],
+  imports: [ReactiveFormsModule, ButtonModule, InputTextModule, InputNumberModule, RowAuditBadgeComponent],
   templateUrl: './partner-form.html',
   styleUrl: './partner-form.scss',
 })
@@ -29,8 +30,8 @@ export class PartnerForm implements OnInit {
 
   /** pkid from the route when editing; null when adding. */
   editId: string | null = null;
-  /** pkid of the loaded partner (edit mode). */
-  private pkid = 0;
+  /** pkid of the loaded partner; null when adding or not loaded yet. */
+  readonly pkid = signal<number | null>(null);
   readonly loading = signal(false);
   readonly saving = signal(false);
   readonly notFound = signal(false);
@@ -57,7 +58,7 @@ export class PartnerForm implements OnInit {
     this.loading.set(true);
     this.service.getById(this.editId).subscribe({
       next: (partner) => {
-        this.pkid = partner.pkid;
+        this.pkid.set(partner.pkid);
         this.form.patchValue({
           name: partner.name,
           appKey: partner.appKey,
@@ -89,7 +90,7 @@ export class PartnerForm implements OnInit {
     const raw = this.form.getRawValue();
     const imageFilename = raw.imageFilename.trim();
     const request: PartnerRequest = {
-      pkid: this.isEdit ? this.pkid : 0,
+      pkid: this.pkid() ?? 0,
       name: raw.name.trim(),
       appKey: raw.appKey.trim(),
       nameOnPartnerMenu: raw.nameOnPartnerMenu.trim(),

@@ -1,13 +1,14 @@
 using System.Data;
-using System.Data.Common;
 using CMS.API.Infrastructure;
 using CMS.API.Models;
 using Dapper;
 
 namespace CMS.API.Repositories;
 
-public class AppUserRepository(IDbConnectionFactory connectionFactory) : IAppUserRepository
+public class AppUserRepository(IDbConnectionFactory connectionFactory, IRowAuditWriter audit) : IAppUserRepository
 {
+    internal const string TableName = "AppUser";
+
     // PasswordHash is deliberately never selected.
     private const string SelectSql = """
         SELECT u.pkid AS Pkid,
@@ -86,18 +87,17 @@ public class AppUserRepository(IDbConnectionFactory connectionFactory) : IAppUse
             """;
 
         using var connection = connectionFactory.CreateConnection();
-        await OpenAsync(connection);
-        using (var transaction = connection.BeginTransaction())
-        {
-            await connection.ExecuteAsync(
-                sql,
-                new { request.UserId, request.UserName, request.IsActive, PasswordHash = passwordHash },
-                transaction);
-            await InsertRolesAsync(connection, transaction, request);
-            transaction.Commit();
-        }
+        using var transaction = await connection.OpenTransactionAsync();
+        await connection.ExecuteAsync(
+            sql,
+            new { request.UserId, request.UserName, request.IsActive, PasswordHash = passwordHash },
+            transaction);
+        await InsertRolesAsync(connection, transaction, request);
 
-        return (await GetByIdAsync(connection, request.UserId))!;
+        var created = (await GetByIdAsync(connection, request.UserId, transaction))!;
+        await audit.LogInsertAsync(transaction, TableName, created);
+        transaction.Commit();
+        return created;
     }
 
     public async Task<bool> UpdateAsync(AppUserRequest request)
@@ -111,17 +111,15 @@ public class AppUserRepository(IDbConnectionFactory connectionFactory) : IAppUse
             """;
 
         using var connection = connectionFactory.CreateConnection();
-        await OpenAsync(connection);
-        using var transaction = connection.BeginTransaction();
+        using var transaction = await connection.OpenTransactionAsync();
 
-        var affected = await connection.ExecuteAsync(
-            sql,
-            new { request.UserId, request.UserName, request.IsActive },
-            transaction);
-        if (affected == 0)
+        var before = await GetByIdAsync(connection, request.UserId, transaction);
+        if (before is null || await connection.ExecuteAsync(
+                sql,
+                new { request.UserId, request.UserName, request.IsActive },
+                transaction) == 0)
         {
-            transaction.Rollback();
-            return false;
+            return false; // disposing the uncommitted transaction rolls it back
         }
 
         // n-n: delete-then-reinsert
@@ -129,6 +127,9 @@ public class AppUserRepository(IDbConnectionFactory connectionFactory) : IAppUse
             "DELETE FROM dbo.AppUserRole WHERE UserId = @UserId;", new { request.UserId }, transaction);
         await InsertRolesAsync(connection, transaction, request);
 
+        // Roles is part of the model, so a changed role assignment shows up as "RoleCount,Roles".
+        var after = (await GetByIdAsync(connection, request.UserId, transaction))!;
+        await audit.LogUpdateAsync(transaction, TableName, before, after);
         transaction.Commit();
         return true;
     }
@@ -143,35 +144,58 @@ public class AppUserRepository(IDbConnectionFactory connectionFactory) : IAppUse
             """;
 
         using var connection = connectionFactory.CreateConnection();
-        return await connection.ExecuteAsync(sql, new { UserId = userId, PasswordHash = passwordHash }) > 0;
+        using var transaction = await connection.OpenTransactionAsync();
+        var before = await GetByIdAsync(connection, userId, transaction);
+        if (before is null || await connection.ExecuteAsync(
+                sql, new { UserId = userId, PasswordHash = passwordHash }, transaction) == 0)
+        {
+            return false;
+        }
+
+        // PasswordHash is not in the model (never exposed), so the audit shows "PasswordUpdatedTime".
+        var after = (await GetByIdAsync(connection, userId, transaction))!;
+        await audit.LogUpdateAsync(transaction, TableName, before, after);
+        transaction.Commit();
+        return true;
     }
 
     public async Task<bool> DeleteAsync(string userId)
     {
         using var connection = connectionFactory.CreateConnection();
-        await OpenAsync(connection);
-        using var transaction = connection.BeginTransaction();
+        using var transaction = await connection.OpenTransactionAsync();
+
+        var deleted = await GetByIdAsync(connection, userId, transaction);
+        if (deleted is null)
+        {
+            return false;
+        }
 
         await connection.ExecuteAsync(
             "DELETE FROM dbo.AppUserRole WHERE UserId = @UserId;", new { UserId = userId }, transaction);
-        var affected = await connection.ExecuteAsync(
-            "DELETE FROM dbo.AppUser WHERE UserId = @UserId;", new { UserId = userId }, transaction);
+        if (await connection.ExecuteAsync(
+                "DELETE FROM dbo.AppUser WHERE UserId = @UserId;", new { UserId = userId }, transaction) == 0)
+        {
+            return false;
+        }
 
+        await audit.LogDeleteAsync(transaction, TableName, deleted);
         transaction.Commit();
-        return affected > 0;
+        return true;
     }
 
-    private static async Task<AppUser?> GetByIdAsync(IDbConnection connection, string userId)
+    /// <summary>The user with its roles. Internal so AuthRepository can audit its AppUser updates the same way.</summary>
+    internal static async Task<AppUser?> GetByIdAsync(
+        IDbConnection connection, string userId, IDbTransaction? transaction = null)
     {
         var user = await connection.QuerySingleOrDefaultAsync<AppUser>(
-            SelectSql + " WHERE u.UserId = @UserId", new { UserId = userId });
+            SelectSql + " WHERE u.UserId = @UserId", new { UserId = userId }, transaction);
         if (user is null)
         {
             return null;
         }
 
         var roles = await connection.QueryAsync<AppRoleLookup>(
-            RolesSql + " WHERE ur.UserId = @UserId" + RolesOrderBySql, new { user.UserId });
+            RolesSql + " WHERE ur.UserId = @UserId" + RolesOrderBySql, new { user.UserId }, transaction);
         user.Roles = roles.AsList();
         return user;
     }
@@ -203,18 +227,6 @@ public class AppUserRepository(IDbConnectionFactory connectionFactory) : IAppUse
         if (rows.Count > 0)
         {
             await connection.ExecuteAsync(InsertRoleSql, rows, transaction);
-        }
-    }
-
-    private static async Task OpenAsync(IDbConnection connection)
-    {
-        if (connection is DbConnection dbConnection)
-        {
-            await dbConnection.OpenAsync();
-        }
-        else
-        {
-            connection.Open();
         }
     }
 

@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { MessageService } from 'primeng/api';
 import { of, throwError } from 'rxjs';
+import { auditBadgeTarget, provideRowAuditStub } from '../../../core/row-audit/row-audit.testing';
 import { CourseGroup } from '../course-group.model';
 import { CourseGroupService } from '../course-group.service';
 import { CourseGroupForm } from './course-group-form';
@@ -23,6 +24,7 @@ describe('CourseGroupForm', () => {
       imports: [CourseGroupForm],
       providers: [
         provideRouter([]),
+        provideRowAuditStub(),
         { provide: CourseGroupService, useValue: service },
         { provide: MessageService, useValue: messages },
         {
@@ -153,5 +155,17 @@ describe('CourseGroupForm', () => {
 
       expect(router.navigate).toHaveBeenCalledWith(['/course-groups', '1']);
     });
+  });
+
+  it('shows the change history badge when editing', async () => {
+    await create('1');
+
+    expect(auditBadgeTarget(fixture)).toEqual({ tableName: 'CourseGroup', pkid: 1 });
+  });
+
+  it('shows no change history badge when adding', async () => {
+    await create();
+
+    expect(auditBadgeTarget(fixture)).toBeNull();
   });
 });

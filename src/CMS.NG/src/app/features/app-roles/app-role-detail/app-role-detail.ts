@@ -1,12 +1,13 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
+import { RowAuditBadgeComponent } from '../../../core/row-audit/row-audit-badge';
 import { AppRole } from '../app-role.model';
 import { AppRoleService } from '../app-role.service';
 
 @Component({
   selector: 'app-app-role-detail',
-  imports: [ButtonModule],
+  imports: [ButtonModule, RowAuditBadgeComponent],
   templateUrl: './app-role-detail.html',
   styleUrl: './app-role-detail.scss',
 })

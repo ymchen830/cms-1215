@@ -6,12 +6,13 @@ import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { InputNumberModule } from 'primeng/inputnumber';
 import { InputTextModule } from 'primeng/inputtext';
+import { RowAuditBadgeComponent } from '../../../core/row-audit/row-audit-badge';
 import { AppRoleRequest } from '../app-role.model';
 import { AppRoleService } from '../app-role.service';
 
 @Component({
   selector: 'app-app-role-form',
-  imports: [ReactiveFormsModule, ButtonModule, InputTextModule, InputNumberModule],
+  imports: [ReactiveFormsModule, ButtonModule, InputTextModule, InputNumberModule, RowAuditBadgeComponent],
   templateUrl: './app-role-form.html',
   styleUrl: './app-role-form.scss',
 })
@@ -24,6 +25,8 @@ export class AppRoleForm implements OnInit {
 
   /** RoleId from the route when editing; null when adding. */
   editId: string | null = null;
+  /** pkid of the loaded record; null when adding or not loaded yet. */
+  readonly pkid = signal<number | null>(null);
   readonly loading = signal(false);
   readonly saving = signal(false);
   readonly notFound = signal(false);
@@ -50,6 +53,7 @@ export class AppRoleForm implements OnInit {
     this.loading.set(true);
     this.service.getById(this.editId).subscribe({
       next: (role) => {
+        this.pkid.set(role.pkid);
         this.form.patchValue({
           roleId: role.roleId,
           roleName: role.roleName,

@@ -5,6 +5,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
+import { RowAuditBadgeComponent } from '../../../core/row-audit/row-audit-badge';
 import { CourseGroupRequest } from '../course-group.model';
 import { CourseGroupService } from '../course-group.service';
 
@@ -12,7 +13,7 @@ type FieldName = 'description';
 
 @Component({
   selector: 'app-course-group-form',
-  imports: [ReactiveFormsModule, ButtonModule, InputTextModule],
+  imports: [ReactiveFormsModule, ButtonModule, InputTextModule, RowAuditBadgeComponent],
   templateUrl: './course-group-form.html',
   styleUrl: './course-group-form.scss',
 })
@@ -25,8 +26,8 @@ export class CourseGroupForm implements OnInit {
 
   /** pkid from the route when editing; null when adding. */
   editId: string | null = null;
-  /** pkid of the loaded course group (edit mode). */
-  private pkid = 0;
+  /** pkid of the loaded course group; null when adding or not loaded yet. */
+  readonly pkid = signal<number | null>(null);
   readonly loading = signal(false);
   readonly saving = signal(false);
   readonly notFound = signal(false);
@@ -48,7 +49,7 @@ export class CourseGroupForm implements OnInit {
     this.loading.set(true);
     this.service.getById(this.editId).subscribe({
       next: (courseGroup) => {
-        this.pkid = courseGroup.pkid;
+        this.pkid.set(courseGroup.pkid);
         this.form.patchValue({ description: courseGroup.description });
         this.loading.set(false);
       },
@@ -71,7 +72,7 @@ export class CourseGroupForm implements OnInit {
     }
 
     const request: CourseGroupRequest = {
-      pkid: this.isEdit ? this.pkid : 0,
+      pkid: this.pkid() ?? 0,
       description: this.form.getRawValue().description.trim(),
     };
 

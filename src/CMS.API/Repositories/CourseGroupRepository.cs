@@ -1,11 +1,14 @@
+using System.Data;
 using CMS.API.Infrastructure;
 using CMS.API.Models;
 using Dapper;
 
 namespace CMS.API.Repositories;
 
-public class CourseGroupRepository(IDbConnectionFactory connectionFactory) : ICourseGroupRepository
+public class CourseGroupRepository(IDbConnectionFactory connectionFactory, IRowAuditWriter audit) : ICourseGroupRepository
 {
+    private const string TableName = "CourseGroup";
+
     private const string SelectSql = """
         SELECT g.pkid AS Pkid,
                g.Description,
@@ -42,8 +45,7 @@ public class CourseGroupRepository(IDbConnectionFactory connectionFactory) : ICo
     public async Task<CourseGroup?> GetByIdAsync(short pkid)
     {
         using var connection = connectionFactory.CreateConnection();
-        return await connection.QuerySingleOrDefaultAsync<CourseGroup>(
-            SelectSql + " WHERE g.pkid = @Pkid", new { Pkid = pkid });
+        return await GetByIdAsync(connection, null, pkid);
     }
 
     public async Task<IEnumerable<CourseGroupLookup>> GetLookupAsync()
@@ -61,8 +63,12 @@ public class CourseGroupRepository(IDbConnectionFactory connectionFactory) : ICo
             """;
 
         using var connection = connectionFactory.CreateConnection();
-        var pkid = await connection.ExecuteScalarAsync<short>(sql, new { request.Description });
-        return await connection.QuerySingleAsync<CourseGroup>(SelectSql + " WHERE g.pkid = @Pkid", new { Pkid = pkid });
+        using var transaction = await connection.OpenTransactionAsync();
+        var pkid = await connection.ExecuteScalarAsync<short>(sql, new { request.Description }, transaction);
+        var created = (await GetByIdAsync(connection, transaction, pkid))!;
+        await audit.LogInsertAsync(transaction, TableName, created);
+        transaction.Commit();
+        return created;
     }
 
     public async Task<bool> UpdateAsync(CourseGroupRequest request)
@@ -70,15 +76,38 @@ public class CourseGroupRepository(IDbConnectionFactory connectionFactory) : ICo
         const string sql = "UPDATE dbo.CourseGroup SET Description = @Description WHERE pkid = @Pkid;";
 
         using var connection = connectionFactory.CreateConnection();
-        return await connection.ExecuteAsync(sql, new { request.Pkid, request.Description }) > 0;
+        using var transaction = await connection.OpenTransactionAsync();
+        var before = await GetByIdAsync(connection, transaction, request.Pkid);
+        if (before is null
+            || await connection.ExecuteAsync(sql, new { request.Pkid, request.Description }, transaction) == 0)
+        {
+            return false; // disposing the uncommitted transaction rolls it back
+        }
+
+        var after = (await GetByIdAsync(connection, transaction, request.Pkid))!;
+        await audit.LogUpdateAsync(transaction, TableName, before, after);
+        transaction.Commit();
+        return true;
     }
 
     public async Task<bool> DeleteAsync(short pkid)
     {
         using var connection = connectionFactory.CreateConnection();
-        return await connection.ExecuteAsync(
-            "DELETE FROM dbo.CourseGroup WHERE pkid = @Pkid;", new { Pkid = pkid }) > 0;
+        using var transaction = await connection.OpenTransactionAsync();
+        var deleted = await GetByIdAsync(connection, transaction, pkid);
+        if (deleted is null || await connection.ExecuteAsync(
+                "DELETE FROM dbo.CourseGroup WHERE pkid = @Pkid;", new { Pkid = pkid }, transaction) == 0)
+        {
+            return false;
+        }
+
+        await audit.LogDeleteAsync(transaction, TableName, deleted);
+        transaction.Commit();
+        return true;
     }
+
+    private static Task<CourseGroup?> GetByIdAsync(IDbConnection connection, IDbTransaction? transaction, short pkid) =>
+        connection.QuerySingleOrDefaultAsync<CourseGroup>(SelectSql + " WHERE g.pkid = @Pkid", new { Pkid = pkid }, transaction);
 
     private static string EscapeLike(string value) =>
         value.Replace("[", "[[]").Replace("%", "[%]").Replace("_", "[_]");

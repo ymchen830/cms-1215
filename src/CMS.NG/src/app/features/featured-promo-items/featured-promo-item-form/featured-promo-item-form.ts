@@ -1,10 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, inject, input, output, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { AutoCompleteModule } from 'primeng/autocomplete';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
+import { RowAuditBadgeComponent } from '../../../core/row-audit/row-audit-badge';
 import {
   FeaturedPromoItem,
   FeaturedPromoItemCopy,
@@ -26,7 +27,7 @@ const REQUIRED_TEXT = ['topic', 'description'] as const;
  */
 @Component({
   selector: 'app-featured-promo-item-form',
-  imports: [ReactiveFormsModule, AutoCompleteModule, ButtonModule, InputTextModule],
+  imports: [ReactiveFormsModule, AutoCompleteModule, ButtonModule, InputTextModule, RowAuditBadgeComponent],
   templateUrl: './featured-promo-item-form.html',
   styleUrl: './featured-promo-item-form.scss',
 })
@@ -42,6 +43,8 @@ export class FeaturedPromoItemForm implements OnInit {
   readonly slot = input.required<number>();
   /** Record being edited; null when the slot is empty (New). */
   readonly item = input<FeaturedPromoItem | null>(null);
+  /** pkid of the record being edited; null when the slot is empty (New). */
+  readonly pkid = computed(() => this.item()?.pkid ?? null);
   /** Copied values to start a new record with (Paste). */
   readonly seed = input<FeaturedPromoItemCopy | null>(null);
 

@@ -78,6 +78,12 @@ public class CmsApiFactory : WebApplicationFactory<Program>
 
             services.RemoveAll<IAuthRepository>();
             services.AddSingleton<IAuthRepository, FakeAuthRepository>();
+
+            services.RemoveAll<IRowAuditWriter>();
+            services.AddSingleton<IRowAuditWriter, FakeRowAuditWriter>();
+
+            services.RemoveAll<IRowAuditRepository>();
+            services.AddSingleton<IRowAuditRepository, FakeRowAuditRepository>();
         });
     }
 }

@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
+import { auditBadgeTarget, provideRowAuditStub } from '../../../core/row-audit/row-audit.testing';
 import { Partner } from '../partner.model';
 import { PartnerService } from '../partner.service';
 import { PartnerDetail } from './partner-detail';
@@ -39,6 +40,7 @@ describe('PartnerDetail', () => {
       imports: [PartnerDetail],
       providers: [
         provideRouter([]),
+        provideRowAuditStub(),
         { provide: PartnerService, useValue: service },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: '1' }) } } },
       ],
@@ -94,5 +96,11 @@ describe('PartnerDetail', () => {
     ((fixture.nativeElement as HTMLElement).querySelector('.back-btn button') as HTMLButtonElement).click();
 
     expect(router.navigate).toHaveBeenCalledWith(['/partners']);
+  });
+
+  it('shows the change history badge of this record in the toolbar', () => {
+    create();
+
+    expect(auditBadgeTarget(fixture)).toEqual({ tableName: 'Partner', pkid: 1 });
   });
 });

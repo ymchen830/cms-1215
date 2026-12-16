@@ -1,0 +1,66 @@
+<p-button
+  class="row-audit-btn"
+  type="button"
+  severity="secondary"
+  size="small"
+  title="檢視異動紀錄"
+  [outlined]="true"
+  (onClick)="open()"
+>
+  <i class="pi pi-history" aria-hidden="true"></i>
+  <span class="label">異動紀錄 History</span>
+  @if (latest(); as last) {
+    <span class="latest"
+      >{{ last.actionType }} by {{ last.userName }} · {{ last.dateTime | date: 'yyyy-MM-dd HH:mm' }}</span
+    >
+  } @else if (failed()) {
+    <span class="latest load-failed">無法載入</span>
+  } @else if (entries()) {
+    <span class="latest no-history">尚無紀錄 No history</span>
+  } @else {
+    <span class="latest">載入中…</span>
+  }
+</p-button>
+
+<!-- appendTo body: outside the page's <form>, and above its sticky toolbar. -->
+<p-dialog
+  header="異動紀錄 History"
+  appendTo="body"
+  [modal]="true"
+  [dismissableMask]="true"
+  [draggable]="false"
+  [style]="{ width: '56rem', maxWidth: '95vw' }"
+  [visible]="dialogVisible()"
+  (visibleChange)="dialogVisible.set($event)"
+>
+  <ng-template #content>
+    @if (failed()) {
+      <p class="row-audit-state load-failed">無法載入異動紀錄</p>
+    } @else if (entries(); as rows) {
+      @if (rows.length) {
+        <p-table class="row-audit-table" [value]="rows" [showGridlines]="true" [stripedRows]="true">
+          <ng-template #header>
+            <tr>
+              <th>異動時間</th>
+              <th class="nowrap">使用者</th>
+              <th>動作</th>
+              <th>說明</th>
+            </tr>
+          </ng-template>
+          <ng-template #body let-row>
+            <tr class="row-audit-row">
+              <td class="nowrap">{{ row.dateTime | date: 'yyyy-MM-dd HH:mm:ss' }}</td>
+              <td>{{ row.userName }}</td>
+              <td>{{ row.actionType }}</td>
+              <td class="desc">{{ row.actionDesc || '—' }}</td>
+            </tr>
+          </ng-template>
+        </p-table>
+      } @else {
+        <p class="row-audit-state no-history">尚無異動紀錄 No history yet</p>
+      }
+    } @else {
+      <p class="row-audit-state">載入中…</p>
+    }
+  </ng-template>
+</p-dialog>

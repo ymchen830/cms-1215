@@ -1,6 +1,11 @@
 <form [formGroup]="form" (ngSubmit)="save()" novalidate>
   <div class="page-header">
-    <h1>{{ isEdit ? '編輯課程群組' : '新增課程群組' }}</h1>
+    <div class="start">
+      <h1>{{ isEdit ? '編輯課程群組' : '新增課程群組' }}</h1>
+      @if (pkid() !== null) {
+        <app-row-audit-badge tableName="CourseGroup" [pkid]="pkid()!" />
+      }
+    </div>
     <div class="actions">
       <p-button
         class="cancel-btn"

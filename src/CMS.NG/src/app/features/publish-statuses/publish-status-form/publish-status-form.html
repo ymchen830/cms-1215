@@ -1,6 +1,11 @@
 <form [formGroup]="form" (ngSubmit)="save()" novalidate>
   <div class="page-header">
-    <h1>{{ isEdit ? '編輯發布狀態' : '新增發布狀態' }}</h1>
+    <div class="start">
+      <h1>{{ isEdit ? '編輯發布狀態' : '新增發布狀態' }}</h1>
+      @if (pkid() !== null) {
+        <app-row-audit-badge tableName="PublishStatus" [pkid]="pkid()!" />
+      }
+    </div>
     <div class="actions">
       <p-button
         class="cancel-btn"

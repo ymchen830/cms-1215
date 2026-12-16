@@ -11,6 +11,7 @@ import { SelectModule } from 'primeng/select';
 import { TextareaModule } from 'primeng/textarea';
 import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { forkJoin, of } from 'rxjs';
+import { RowAuditBadgeComponent } from '../../../core/row-audit/row-audit-badge';
 import { CourseGroupService } from '../../course-groups/course-group.service';
 import { PartnerService } from '../../partners/partner.service';
 import { PublishStatusService } from '../../publish-statuses/publish-status.service';
@@ -58,6 +59,7 @@ interface Option {
     DatePickerModule,
     TextareaModule,
     ToggleSwitchModule,
+    RowAuditBadgeComponent,
   ],
   templateUrl: './course-form.html',
   styleUrl: './course-form.scss',
@@ -74,8 +76,8 @@ export class CourseForm implements OnInit {
 
   /** pkid from the route when editing; null when adding. */
   editId: string | null = null;
-  /** pkid of the loaded course (edit mode). */
-  private pkid = 0;
+  /** pkid of the loaded course; null when adding or not loaded yet. */
+  readonly pkid = signal<number | null>(null);
   readonly loading = signal(false);
   readonly saving = signal(false);
   /** Set when the page could not be loaded; the form is hidden and cannot be saved. */
@@ -134,7 +136,7 @@ export class CourseForm implements OnInit {
         this.courseGroupOptions = courseGroups.map((g) => ({ pkid: g.pkid, label: g.description }));
         this.publishStatusOptions = publishStatuses.map((s) => ({ pkid: s.pkid, label: s.description }));
         if (course) {
-          this.pkid = course.pkid;
+          this.pkid.set(course.pkid);
           this.form.patchValue({
             title: course.title,
             officialTitle: course.officialTitle ?? '',
@@ -199,7 +201,7 @@ export class CourseForm implements OnInit {
     const raw = this.form.getRawValue();
     const optional = (value: string): string | null => (value.trim() ? value.trim() : null);
     const request: CourseRequest = {
-      pkid: this.isEdit ? this.pkid : 0,
+      pkid: this.pkid() ?? 0,
       title: raw.title.trim(),
       officialTitle: optional(raw.officialTitle),
       courseId: raw.courseId.trim(),

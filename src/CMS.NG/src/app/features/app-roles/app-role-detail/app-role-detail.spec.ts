@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
+import { auditBadgeTarget, provideRowAuditStub } from '../../../core/row-audit/row-audit.testing';
 import { AppRole } from '../app-role.model';
 import { AppRoleService } from '../app-role.service';
 import { AppRoleDetail } from './app-role-detail';
@@ -35,6 +36,7 @@ describe('AppRoleDetail', () => {
       imports: [AppRoleDetail],
       providers: [
         provideRouter([]),
+        provideRowAuditStub(),
         { provide: AppRoleService, useValue: service },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: 'Admin' }) } } },
       ],
@@ -86,5 +88,11 @@ describe('AppRoleDetail', () => {
     ((fixture.nativeElement as HTMLElement).querySelector('.back-btn button') as HTMLButtonElement).click();
 
     expect(router.navigate).toHaveBeenCalledWith(['/app-roles']);
+  });
+
+  it('shows the change history badge of this record in the toolbar', () => {
+    create();
+
+    expect(auditBadgeTarget(fixture)).toEqual({ tableName: 'AppRole', pkid: 1 });
   });
 });

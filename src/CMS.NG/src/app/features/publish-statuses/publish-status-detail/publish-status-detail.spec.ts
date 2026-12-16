@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
+import { auditBadgeTarget, provideRowAuditStub } from '../../../core/row-audit/row-audit.testing';
 import { PublishStatus } from '../publish-status.model';
 import { PublishStatusService } from '../publish-status.service';
 import { PublishStatusDetail } from './publish-status-detail';
@@ -36,6 +37,7 @@ describe('PublishStatusDetail', () => {
       imports: [PublishStatusDetail],
       providers: [
         provideRouter([]),
+        provideRowAuditStub(),
         { provide: PublishStatusService, useValue: service },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: '2' }) } } },
       ],
@@ -81,5 +83,11 @@ describe('PublishStatusDetail', () => {
     ((fixture.nativeElement as HTMLElement).querySelector('.back-btn button') as HTMLButtonElement).click();
 
     expect(router.navigate).toHaveBeenCalledWith(['/publish-statuses']);
+  });
+
+  it('shows the change history badge of this record in the toolbar', () => {
+    create();
+
+    expect(auditBadgeTarget(fixture)).toEqual({ tableName: 'PublishStatus', pkid: 2 });
   });
 });

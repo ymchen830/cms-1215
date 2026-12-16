@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
+import { auditBadgeTarget, provideRowAuditStub } from '../../../core/row-audit/row-audit.testing';
 import { CourseGroup } from '../course-group.model';
 import { CourseGroupService } from '../course-group.service';
 import { CourseGroupDetail } from './course-group-detail';
@@ -28,6 +29,7 @@ describe('CourseGroupDetail', () => {
       imports: [CourseGroupDetail],
       providers: [
         provideRouter([]),
+        provideRowAuditStub(),
         { provide: CourseGroupService, useValue: service },
         { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: '1' }) } } },
       ],
@@ -70,5 +72,11 @@ describe('CourseGroupDetail', () => {
     ((fixture.nativeElement as HTMLElement).querySelector('.back-btn button') as HTMLButtonElement).click();
 
     expect(router.navigate).toHaveBeenCalledWith(['/course-groups']);
+  });
+
+  it('shows the change history badge of this record in the toolbar', () => {
+    create();
+
+    expect(auditBadgeTarget(fixture)).toEqual({ tableName: 'CourseGroup', pkid: 1 });
   });
 });

@@ -8,13 +8,14 @@ import { InputTextModule } from 'primeng/inputtext';
 import { MultiSelectModule } from 'primeng/multiselect';
 import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { forkJoin, of } from 'rxjs';
+import { RowAuditBadgeComponent } from '../../../core/row-audit/row-audit-badge';
 import { AppRoleService } from '../../app-roles/app-role.service';
 import { AppUserRequest } from '../app-user.model';
 import { AppUserService } from '../app-user.service';
 
 @Component({
   selector: 'app-app-user-form',
-  imports: [ReactiveFormsModule, ButtonModule, InputTextModule, MultiSelectModule, ToggleSwitchModule],
+  imports: [ReactiveFormsModule, ButtonModule, InputTextModule, MultiSelectModule, ToggleSwitchModule, RowAuditBadgeComponent],
   templateUrl: './app-user-form.html',
   styleUrl: './app-user-form.scss',
 })
@@ -28,6 +29,8 @@ export class AppUserForm implements OnInit {
 
   /** UserId from the route when editing; null when adding. */
   editId: string | null = null;
+  /** pkid of the loaded record; null when adding or not loaded yet. */
+  readonly pkid = signal<number | null>(null);
   readonly loading = signal(false);
   readonly saving = signal(false);
   /** Set when the page could not be loaded; the form is hidden and cannot be saved. */
@@ -62,6 +65,7 @@ export class AppUserForm implements OnInit {
       next: ({ roles, user }) => {
         this.roleOptions = roles.map((r) => ({ pkid: r.roleId, label: `${r.roleName} (${r.roleId})` }));
         if (user) {
+          this.pkid.set(user.pkid);
           this.form.patchValue({
             userId: user.userId,
             userName: user.userName,

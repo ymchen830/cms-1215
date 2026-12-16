@@ -1,12 +1,13 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
+import { RowAuditBadgeComponent } from '../../../core/row-audit/row-audit-badge';
 import { PublishStatus } from '../publish-status.model';
 import { PublishStatusService } from '../publish-status.service';
 
 @Component({
   selector: 'app-publish-status-detail',
-  imports: [ButtonModule],
+  imports: [ButtonModule, RowAuditBadgeComponent],
   templateUrl: './publish-status-detail.html',
   styleUrl: './publish-status-detail.scss',
 })

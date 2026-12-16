@@ -5,8 +5,11 @@ using Dapper;
 
 namespace CMS.API.Repositories;
 
-public class FeaturedPromoItemRepository(IDbConnectionFactory connectionFactory) : IFeaturedPromoItemRepository
+public class FeaturedPromoItemRepository(IDbConnectionFactory connectionFactory, IRowAuditWriter audit)
+    : IFeaturedPromoItemRepository
 {
+    private const string TableName = "FeaturedPromoItem";
+
     // The two "Pkid" columns after the item columns are the multi-map split points (TrainingCenter, Promotion2).
     private const string SelectSql = """
         SELECT f.pkid AS Pkid,
@@ -67,6 +70,13 @@ public class FeaturedPromoItemRepository(IDbConnectionFactory connectionFactory)
 
     public async Task<FeaturedPromoItem?> GetBySlotAsync(DateOnly scheduleOn, short trainingCenterPkid, byte slot)
     {
+        using var connection = connectionFactory.CreateConnection();
+        return await GetBySlotAsync(connection, null, scheduleOn, trainingCenterPkid, slot);
+    }
+
+    private static async Task<FeaturedPromoItem?> GetBySlotAsync(
+        IDbConnection connection, IDbTransaction? transaction, DateOnly scheduleOn, short trainingCenterPkid, byte slot)
+    {
         const string where = """
              WHERE f.ScheduleOn = @ScheduleOn
                AND f.TrainingCenter_pkid = @TrainingCenterPkid
@@ -78,8 +88,7 @@ public class FeaturedPromoItemRepository(IDbConnectionFactory connectionFactory)
         parameters.Add("TrainingCenterPkid", trainingCenterPkid);
         parameters.Add("Slot", slot);
 
-        using var connection = connectionFactory.CreateConnection();
-        return (await QueryItemsAsync(connection, SelectSql + where, parameters)).FirstOrDefault();
+        return (await QueryItemsAsync(connection, SelectSql + where, parameters, transaction)).FirstOrDefault();
     }
 
     public async Task<FeaturedPromoItem> CreateAsync(FeaturedPromoItemRequest request)
@@ -91,8 +100,12 @@ public class FeaturedPromoItemRepository(IDbConnectionFactory connectionFactory)
             """;
 
         using var connection = connectionFactory.CreateConnection();
-        var pkid = await connection.ExecuteScalarAsync<int>(sql, Normalize(request));
-        return (await GetByIdAsync(connection, pkid))!;
+        using var transaction = await connection.OpenTransactionAsync();
+        var pkid = await connection.ExecuteScalarAsync<int>(sql, Normalize(request), transaction);
+        var created = (await GetByIdAsync(connection, pkid, transaction))!;
+        await audit.LogInsertAsync(transaction, TableName, created);
+        transaction.Commit();
+        return created;
     }
 
     public async Task<bool> UpdateAsync(FeaturedPromoItemRequest request)
@@ -109,7 +122,17 @@ public class FeaturedPromoItemRepository(IDbConnectionFactory connectionFactory)
             """;
 
         using var connection = connectionFactory.CreateConnection();
-        return await connection.ExecuteAsync(sql, Normalize(request)) > 0;
+        using var transaction = await connection.OpenTransactionAsync();
+        var before = await GetByIdAsync(connection, request.Pkid, transaction);
+        if (before is null || await connection.ExecuteAsync(sql, Normalize(request), transaction) == 0)
+        {
+            return false; // disposing the uncommitted transaction rolls it back
+        }
+
+        var after = (await GetByIdAsync(connection, request.Pkid, transaction))!;
+        await audit.LogUpdateAsync(transaction, TableName, before, after);
+        transaction.Commit();
+        return true;
     }
 
     public async Task<bool> MoveAsync(int pkid, byte newSlot)
@@ -128,18 +151,56 @@ public class FeaturedPromoItemRepository(IDbConnectionFactory connectionFactory)
             """;
 
         using var connection = connectionFactory.CreateConnection();
-        return await connection.ExecuteAsync(sql, new { Pkid = pkid, NewSlot = newSlot }) > 0;
+        using var transaction = await connection.OpenTransactionAsync();
+
+        // Before: the moved item and the item (if any) in the target slot, which takes the vacated slot.
+        var moved = await GetByIdAsync(connection, pkid, transaction);
+        if (moved is null)
+        {
+            return false;
+        }
+
+        var displaced = await GetBySlotAsync(
+            connection, transaction, moved.ScheduleOn, moved.TrainingCenter.Pkid, newSlot);
+        if (await connection.ExecuteAsync(sql, new { Pkid = pkid, NewSlot = newSlot }, transaction) == 0)
+        {
+            return false;
+        }
+
+        // One Update row per row whose Slot changed (LogUpdate skips a row that did not change).
+        foreach (var before in new[] { moved, displaced })
+        {
+            if (before is null || (before != moved && before.Pkid == moved.Pkid))
+            {
+                continue;
+            }
+
+            var after = (await GetByIdAsync(connection, before.Pkid, transaction))!;
+            await audit.LogUpdateAsync(transaction, TableName, before, after);
+        }
+
+        transaction.Commit();
+        return true;
     }
 
     public async Task<bool> DeleteAsync(int pkid)
     {
         using var connection = connectionFactory.CreateConnection();
-        return await connection.ExecuteAsync(
-            "DELETE FROM dbo.FeaturedPromoItem WHERE pkid = @Pkid;", new { Pkid = pkid }) > 0;
+        using var transaction = await connection.OpenTransactionAsync();
+        var deleted = await GetByIdAsync(connection, pkid, transaction);
+        if (deleted is null || await connection.ExecuteAsync(
+                "DELETE FROM dbo.FeaturedPromoItem WHERE pkid = @Pkid;", new { Pkid = pkid }, transaction) == 0)
+        {
+            return false;
+        }
+
+        await audit.LogDeleteAsync(transaction, TableName, deleted);
+        transaction.Commit();
+        return true;
     }
 
     private static async Task<IEnumerable<FeaturedPromoItem>> QueryItemsAsync(
-        IDbConnection connection, string sql, object? parameters) =>
+        IDbConnection connection, string sql, object? parameters, IDbTransaction? transaction = null) =>
         await connection.QueryAsync<FeaturedPromoItem, TrainingCenterLookup, Promotion2Lookup, FeaturedPromoItem>(
             sql,
             (item, trainingCenter, promotion) =>
@@ -149,10 +210,12 @@ public class FeaturedPromoItemRepository(IDbConnectionFactory connectionFactory)
                 return item;
             },
             parameters,
+            transaction,
             splitOn: SplitOn);
 
-    private static async Task<FeaturedPromoItem?> GetByIdAsync(IDbConnection connection, int pkid) =>
-        (await QueryItemsAsync(connection, SelectSql + " WHERE f.pkid = @Pkid", new { Pkid = pkid }))
+    private static async Task<FeaturedPromoItem?> GetByIdAsync(
+        IDbConnection connection, int pkid, IDbTransaction? transaction = null) =>
+        (await QueryItemsAsync(connection, SelectSql + " WHERE f.pkid = @Pkid", new { Pkid = pkid }, transaction))
         .FirstOrDefault();
 
     private static object Normalize(FeaturedPromoItemRequest r) => new

@@ -1,5 +1,10 @@
 <div class="page-header">
-  <h1>檢視合作廠商</h1>
+  <div class="start">
+    <h1>檢視合作廠商</h1>
+    @if (partner(); as record) {
+      <app-row-audit-badge tableName="Partner" [pkid]="record.pkid" />
+    }
+  </div>
   <div class="actions">
     <p-button class="back-btn" icon="pi pi-arrow-left" label="返回" severity="secondary" (onClick)="back()" />
     @if (partner()) {

@@ -3,6 +3,8 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { Confirmation, ConfirmationService, MessageService } from 'primeng/api';
 import { of, throwError } from 'rxjs';
+import { RowAuditService } from '../../../core/row-audit/row-audit.service';
+import { auditBadgeTarget, provideRowAuditStub } from '../../../core/row-audit/row-audit.testing';
 import { AppUser } from '../app-user.model';
 import { AppUserService } from '../app-user.service';
 import { AppUserDetail } from './app-user-detail';
@@ -48,6 +50,7 @@ describe('AppUserDetail', () => {
       imports: [AppUserDetail],
       providers: [
         provideRouter([]),
+        provideRowAuditStub(),
         provideNoopAnimations(),
         { provide: AppUserService, useValue: service },
         { provide: MessageService, useValue: messages },
@@ -117,6 +120,7 @@ describe('AppUserDetail', () => {
   it('resets to the default password on accept and shows the new timestamp', () => {
     create();
     const confirm = spyConfirm();
+    const getHistory = spyOn(TestBed.inject(RowAuditService), 'getHistory').and.callThrough();
     service.resetPassword.and.returnValue(of({ ...alice, passwordUpdatedTime: '2026-12-15T09:30:00' }));
 
     fixture.componentInstance.confirmResetPassword();
@@ -128,6 +132,7 @@ describe('AppUserDetail', () => {
       jasmine.objectContaining({ severity: 'success', detail: '已重設為預設密碼' }),
     );
     expect(field('passwordUpdatedTime')).toBe('2026-12-15 09:30');
+    expect(getHistory).toHaveBeenCalledOnceWith('AppUser', 1); // the badge shows the reset
     expect(fixture.componentInstance.resetting()).toBeFalse();
   });
 
@@ -158,5 +163,11 @@ describe('AppUserDetail', () => {
     (el().querySelector('.back-btn button') as HTMLButtonElement).click();
 
     expect(router.navigate).toHaveBeenCalledWith(['/app-users']);
+  });
+
+  it('shows the change history badge of this record in the toolbar', () => {
+    create();
+
+    expect(auditBadgeTarget(fixture)).toEqual({ tableName: 'AppUser', pkid: 1 });
   });
 });

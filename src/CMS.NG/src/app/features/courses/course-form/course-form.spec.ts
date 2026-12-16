@@ -3,6 +3,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { MessageService } from 'primeng/api';
 import { of, throwError } from 'rxjs';
+import { auditBadgeTarget, provideRowAuditStub } from '../../../core/row-audit/row-audit.testing';
 import { CourseGroupService } from '../../course-groups/course-group.service';
 import { PartnerService } from '../../partners/partner.service';
 import { PublishStatusService } from '../../publish-statuses/publish-status.service';
@@ -58,6 +59,7 @@ describe('CourseForm', () => {
       imports: [CourseForm],
       providers: [
         provideRouter([]),
+        provideRowAuditStub(),
         provideNoopAnimations(),
         { provide: CourseService, useValue: service },
         { provide: PartnerService, useValue: partners },
@@ -335,5 +337,17 @@ describe('CourseForm', () => {
 
       expect(router.navigate).toHaveBeenCalledWith(['/courses', '1']);
     });
+  });
+
+  it('shows the change history badge when editing', async () => {
+    await create('1');
+
+    expect(auditBadgeTarget(fixture)).toEqual({ tableName: 'Course', pkid: 1 });
+  });
+
+  it('shows no change history badge when adding', async () => {
+    await create();
+
+    expect(auditBadgeTarget(fixture)).toBeNull();
   });
 });

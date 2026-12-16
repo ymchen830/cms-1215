@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { MessageService } from 'primeng/api';
 import { of, throwError } from 'rxjs';
+import { auditBadgeTarget, provideRowAuditStub } from '../../../core/row-audit/row-audit.testing';
 import { Partner } from '../partner.model';
 import { PartnerService } from '../partner.service';
 import { PartnerForm } from './partner-form';
@@ -34,6 +35,7 @@ describe('PartnerForm', () => {
       imports: [PartnerForm],
       providers: [
         provideRouter([]),
+        provideRowAuditStub(),
         { provide: PartnerService, useValue: service },
         { provide: MessageService, useValue: messages },
         {
@@ -213,5 +215,17 @@ describe('PartnerForm', () => {
 
       expect(router.navigate).toHaveBeenCalledWith(['/partners', '1']);
     });
+  });
+
+  it('shows the change history badge when editing', async () => {
+    await create('1');
+
+    expect(auditBadgeTarget(fixture)).toEqual({ tableName: 'Partner', pkid: 1 });
+  });
+
+  it('shows no change history badge when adding', async () => {
+    await create();
+
+    expect(auditBadgeTarget(fixture)).toBeNull();
   });
 });

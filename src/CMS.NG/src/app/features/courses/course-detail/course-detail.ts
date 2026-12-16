@@ -4,12 +4,13 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import QRCode from 'qrcode';
 import { ButtonModule } from 'primeng/button';
 import { TagModule } from 'primeng/tag';
+import { RowAuditBadgeComponent } from '../../../core/row-audit/row-audit-badge';
 import { Course } from '../course.model';
 import { CourseService } from '../course.service';
 
 @Component({
   selector: 'app-course-detail',
-  imports: [DecimalPipe, RouterLink, ButtonModule, TagModule],
+  imports: [DecimalPipe, RouterLink, ButtonModule, TagModule, RowAuditBadgeComponent],
   templateUrl: './course-detail.html',
   styleUrl: './course-detail.scss',
 })

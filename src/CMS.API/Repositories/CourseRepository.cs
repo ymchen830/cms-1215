@@ -1,11 +1,14 @@
+using System.Data;
 using CMS.API.Infrastructure;
 using CMS.API.Models;
 using Dapper;
 
 namespace CMS.API.Repositories;
 
-public class CourseRepository(IDbConnectionFactory connectionFactory) : ICourseRepository
+public class CourseRepository(IDbConnectionFactory connectionFactory, IRowAuditWriter audit) : ICourseRepository
 {
+    private const string TableName = "Course";
+
     // The three "Pkid" columns after the course columns are the multi-map split points
     // (Partner, CourseGroup, PublishStatus).
     private const string SelectSql = """
@@ -128,8 +131,12 @@ public class CourseRepository(IDbConnectionFactory connectionFactory) : ICourseR
             """;
 
         using var connection = connectionFactory.CreateConnection();
-        var pkid = await connection.ExecuteScalarAsync<int>(sql, Normalize(request));
-        return (await GetByIdAsync(connection, pkid))!;
+        using var transaction = await connection.OpenTransactionAsync();
+        var pkid = await connection.ExecuteScalarAsync<int>(sql, Normalize(request), transaction);
+        var created = (await GetByIdAsync(connection, pkid, transaction))!;
+        await audit.LogInsertAsync(transaction, TableName, created);
+        transaction.Commit();
+        return created;
     }
 
     public async Task<bool> UpdateAsync(CourseRequest request)
@@ -163,18 +170,37 @@ public class CourseRepository(IDbConnectionFactory connectionFactory) : ICourseR
             """;
 
         using var connection = connectionFactory.CreateConnection();
-        return await connection.ExecuteAsync(sql, Normalize(request)) > 0;
+        using var transaction = await connection.OpenTransactionAsync();
+        var before = await GetByIdAsync(connection, request.Pkid, transaction);
+        if (before is null || await connection.ExecuteAsync(sql, Normalize(request), transaction) == 0)
+        {
+            return false; // disposing the uncommitted transaction rolls it back
+        }
+
+        var after = (await GetByIdAsync(connection, request.Pkid, transaction))!;
+        await audit.LogUpdateAsync(transaction, TableName, before, after);
+        transaction.Commit();
+        return true;
     }
 
     public async Task<bool> DeleteAsync(int pkid)
     {
         using var connection = connectionFactory.CreateConnection();
-        return await connection.ExecuteAsync(
-            "DELETE FROM dbo.Course WHERE pkid = @Pkid;", new { Pkid = pkid }) > 0;
+        using var transaction = await connection.OpenTransactionAsync();
+        var deleted = await GetByIdAsync(connection, pkid, transaction);
+        if (deleted is null || await connection.ExecuteAsync(
+                "DELETE FROM dbo.Course WHERE pkid = @Pkid;", new { Pkid = pkid }, transaction) == 0)
+        {
+            return false;
+        }
+
+        await audit.LogDeleteAsync(transaction, TableName, deleted);
+        transaction.Commit();
+        return true;
     }
 
     private static async Task<IEnumerable<Course>> QueryCoursesAsync(
-        System.Data.IDbConnection connection, string sql, object? parameters) =>
+        IDbConnection connection, string sql, object? parameters, IDbTransaction? transaction = null) =>
         await connection.QueryAsync<Course, PartnerLookup, CourseGroupLookup?, PublishStatusLookup, Course>(
             sql,
             (course, partner, courseGroup, publishStatus) =>
@@ -185,10 +211,11 @@ public class CourseRepository(IDbConnectionFactory connectionFactory) : ICourseR
                 return course;
             },
             parameters,
+            transaction,
             splitOn: SplitOn);
 
-    private static async Task<Course?> GetByIdAsync(System.Data.IDbConnection connection, int pkid) =>
-        (await QueryCoursesAsync(connection, SelectSql + " WHERE c.pkid = @Pkid", new { Pkid = pkid }))
+    private static async Task<Course?> GetByIdAsync(IDbConnection connection, int pkid, IDbTransaction? transaction = null) =>
+        (await QueryCoursesAsync(connection, SelectSql + " WHERE c.pkid = @Pkid", new { Pkid = pkid }, transaction))
         .FirstOrDefault();
 
     private static void AddDateRange(

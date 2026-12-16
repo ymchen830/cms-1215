@@ -51,6 +51,9 @@
   </div>
 
   <div class="form-actions">
+    @if (pkid() !== null) {
+      <app-row-audit-badge tableName="FeaturedPromoItem" [pkid]="pkid()!" />
+    }
     <p-button class="save-btn" type="submit" icon="pi pi-check" label="儲存" [loading]="saving()" />
     <p-button
       class="cancel-btn"

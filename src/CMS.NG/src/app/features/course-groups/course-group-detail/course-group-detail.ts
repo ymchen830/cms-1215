@@ -1,12 +1,13 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
+import { RowAuditBadgeComponent } from '../../../core/row-audit/row-audit-badge';
 import { CourseGroup } from '../course-group.model';
 import { CourseGroupService } from '../course-group.service';
 
 @Component({
   selector: 'app-course-group-detail',
-  imports: [ButtonModule],
+  imports: [ButtonModule, RowAuditBadgeComponent],
   templateUrl: './course-group-detail.html',
   styleUrl: './course-group-detail.scss',
 })

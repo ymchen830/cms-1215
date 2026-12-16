@@ -4,6 +4,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Confirmation, ConfirmationService, MessageService } from 'primeng/api';
 import { DatePicker } from 'primeng/datepicker';
 import { Subject, of, throwError } from 'rxjs';
+import { provideRowAuditStub } from '../../../core/row-audit/row-audit.testing';
 import { formatDate } from '../../courses/course-date';
 import { FeaturedPromoItemForm } from '../featured-promo-item-form/featured-promo-item-form';
 import { mondayOf } from '../featured-promo-item-week';
@@ -100,6 +101,7 @@ describe('FeaturedPromoItemList', () => {
       imports: [FeaturedPromoItemList],
       providers: [
         provideNoopAnimations(),
+        provideRowAuditStub(),
         { provide: FeaturedPromoItemService, useValue: service },
         { provide: MessageService, useValue: messages },
       ],

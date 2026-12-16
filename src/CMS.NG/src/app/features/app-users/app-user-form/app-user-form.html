@@ -1,6 +1,11 @@
 <form [formGroup]="form" (ngSubmit)="save()" novalidate autocomplete="off">
   <div class="page-header">
-    <h1>{{ isEdit ? '編輯使用者' : '新增使用者' }}</h1>
+    <div class="start">
+      <h1>{{ isEdit ? '編輯使用者' : '新增使用者' }}</h1>
+      @if (pkid() !== null) {
+        <app-row-audit-badge tableName="AppUser" [pkid]="pkid()!" />
+      }
+    </div>
     <div class="actions">
       <p-button
         class="cancel-btn"

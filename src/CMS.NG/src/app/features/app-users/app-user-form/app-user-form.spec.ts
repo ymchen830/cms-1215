@@ -3,6 +3,7 @@ import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { MessageService } from 'primeng/api';
 import { of, throwError } from 'rxjs';
+import { auditBadgeTarget, provideRowAuditStub } from '../../../core/row-audit/row-audit.testing';
 import { AppRoleService } from '../../app-roles/app-role.service';
 import { AppUser } from '../app-user.model';
 import { AppUserService } from '../app-user.service';
@@ -35,6 +36,7 @@ describe('AppUserForm', () => {
       imports: [AppUserForm],
       providers: [
         provideRouter([]),
+        provideRowAuditStub(),
         provideNoopAnimations(),
         { provide: AppUserService, useValue: service },
         { provide: AppRoleService, useValue: roleService },
@@ -218,5 +220,17 @@ describe('AppUserForm', () => {
 
       expect(router.navigate).toHaveBeenCalledWith(['/app-users', 'alice@example.com']);
     });
+  });
+
+  it('shows the change history badge when editing', async () => {
+    await create('alice@example.com');
+
+    expect(auditBadgeTarget(fixture)).toEqual({ tableName: 'AppUser', pkid: 1 });
+  });
+
+  it('shows no change history badge when adding', async () => {
+    await create();
+
+    expect(auditBadgeTarget(fixture)).toBeNull();
   });
 });

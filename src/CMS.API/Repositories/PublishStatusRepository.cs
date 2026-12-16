@@ -1,11 +1,14 @@
+using System.Data;
 using CMS.API.Infrastructure;
 using CMS.API.Models;
 using Dapper;
 
 namespace CMS.API.Repositories;
 
-public class PublishStatusRepository(IDbConnectionFactory connectionFactory) : IPublishStatusRepository
+public class PublishStatusRepository(IDbConnectionFactory connectionFactory, IRowAuditWriter audit) : IPublishStatusRepository
 {
+    private const string TableName = "PublishStatus";
+
     private const string SelectSql = """
         SELECT s.pkid AS Pkid,
                s.Description,
@@ -63,8 +66,7 @@ public class PublishStatusRepository(IDbConnectionFactory connectionFactory) : I
     public async Task<PublishStatus?> GetByIdAsync(byte pkid)
     {
         using var connection = connectionFactory.CreateConnection();
-        return await connection.QuerySingleOrDefaultAsync<PublishStatus>(
-            SelectSql + " WHERE s.pkid = @Pkid", new { Pkid = pkid });
+        return await GetByIdAsync(connection, null, pkid);
     }
 
     public async Task<IEnumerable<PublishStatusLookup>> GetLookupAsync()
@@ -82,9 +84,12 @@ public class PublishStatusRepository(IDbConnectionFactory connectionFactory) : I
             """;
 
         using var connection = connectionFactory.CreateConnection();
-        await connection.ExecuteAsync(sql, request);
-        return await connection.QuerySingleAsync<PublishStatus>(
-            SelectSql + " WHERE s.pkid = @Pkid", new { request.Pkid });
+        using var transaction = await connection.OpenTransactionAsync();
+        await connection.ExecuteAsync(sql, request, transaction);
+        var created = (await GetByIdAsync(connection, transaction, request.Pkid!.Value))!;
+        await audit.LogInsertAsync(transaction, TableName, created);
+        transaction.Commit();
+        return created;
     }
 
     public async Task<bool> UpdateAsync(PublishStatusRequest request)
@@ -98,16 +103,43 @@ public class PublishStatusRepository(IDbConnectionFactory connectionFactory) : I
             WHERE pkid = @Pkid;
             """;
 
+        if (request.Pkid is not { } pkid)
+        {
+            return false;
+        }
+
         using var connection = connectionFactory.CreateConnection();
-        return await connection.ExecuteAsync(sql, request) > 0;
+        using var transaction = await connection.OpenTransactionAsync();
+        var before = await GetByIdAsync(connection, transaction, pkid);
+        if (before is null || await connection.ExecuteAsync(sql, request, transaction) == 0)
+        {
+            return false; // disposing the uncommitted transaction rolls it back
+        }
+
+        var after = (await GetByIdAsync(connection, transaction, pkid))!;
+        await audit.LogUpdateAsync(transaction, TableName, before, after);
+        transaction.Commit();
+        return true;
     }
 
     public async Task<bool> DeleteAsync(byte pkid)
     {
         using var connection = connectionFactory.CreateConnection();
-        return await connection.ExecuteAsync(
-            "DELETE FROM dbo.PublishStatus WHERE pkid = @Pkid;", new { Pkid = pkid }) > 0;
+        using var transaction = await connection.OpenTransactionAsync();
+        var deleted = await GetByIdAsync(connection, transaction, pkid);
+        if (deleted is null || await connection.ExecuteAsync(
+                "DELETE FROM dbo.PublishStatus WHERE pkid = @Pkid;", new { Pkid = pkid }, transaction) == 0)
+        {
+            return false;
+        }
+
+        await audit.LogDeleteAsync(transaction, TableName, deleted);
+        transaction.Commit();
+        return true;
     }
+
+    private static Task<PublishStatus?> GetByIdAsync(IDbConnection connection, IDbTransaction? transaction, byte pkid) =>
+        connection.QuerySingleOrDefaultAsync<PublishStatus>(SelectSql + " WHERE s.pkid = @Pkid", new { Pkid = pkid }, transaction);
 
     private static string EscapeLike(string value) =>
         value.Replace("[", "[[]").Replace("%", "[%]").Replace("_", "[_]");

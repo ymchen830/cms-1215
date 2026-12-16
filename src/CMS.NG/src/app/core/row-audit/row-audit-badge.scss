@@ -1,0 +1,20 @@
+.latest {
+  font-weight: 400;
+  color: var(--app-text-muted);
+}
+
+.row-audit-state {
+  margin: 0;
+  padding: 1.5rem 0;
+  text-align: center;
+  color: var(--app-text-muted);
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+/* "Title,ListPrice,..." has no spaces to wrap at. */
+.desc {
+  overflow-wrap: anywhere;
+}

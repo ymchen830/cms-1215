@@ -56,6 +56,14 @@ body {
     color: var(--app-text-muted);
   }
 
+  /* Left side of the toolbar: title + RowAuditBadgeComponent. */
+  .start {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
   .actions {
     display: flex;
     gap: 0.5rem;

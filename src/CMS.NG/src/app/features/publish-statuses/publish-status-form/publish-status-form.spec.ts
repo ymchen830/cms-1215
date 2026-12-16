@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { MessageService } from 'primeng/api';
 import { of, throwError } from 'rxjs';
+import { auditBadgeTarget, provideRowAuditStub } from '../../../core/row-audit/row-audit.testing';
 import { PublishStatus } from '../publish-status.model';
 import { PublishStatusService } from '../publish-status.service';
 import { PublishStatusForm } from './publish-status-form';
@@ -32,6 +33,7 @@ describe('PublishStatusForm', () => {
       imports: [PublishStatusForm],
       providers: [
         provideRouter([]),
+        provideRowAuditStub(),
         { provide: PublishStatusService, useValue: service },
         { provide: MessageService, useValue: messages },
         {
@@ -206,5 +208,17 @@ describe('PublishStatusForm', () => {
 
       expect(router.navigate).toHaveBeenCalledWith(['/publish-statuses', '1']);
     });
+  });
+
+  it('shows the change history badge when editing', async () => {
+    await create('1');
+
+    expect(auditBadgeTarget(fixture)).toEqual({ tableName: 'PublishStatus', pkid: 1 });
+  });
+
+  it('shows no change history badge when adding', async () => {
+    await create();
+
+    expect(auditBadgeTarget(fixture)).toBeNull();
   });
 });

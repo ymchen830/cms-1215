@@ -1,7 +1,12 @@
 <p-confirmdialog />
 
 <div class="page-header">
-  <h1>檢視使用者</h1>
+  <div class="start">
+    <h1>檢視使用者</h1>
+    @if (user(); as record) {
+      <app-row-audit-badge tableName="AppUser" [pkid]="record.pkid" />
+    }
+  </div>
   <div class="actions">
     <p-button class="back-btn" icon="pi pi-arrow-left" label="返回" severity="secondary" (onClick)="back()" />
     @if (user()) {

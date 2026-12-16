@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Confirmation, ConfirmationService, MessageService } from 'primeng/api';
 import { of, throwError } from 'rxjs';
+import { auditBadgeTarget, provideRowAuditStub } from '../../../core/row-audit/row-audit.testing';
 import {
   FeaturedPromoItem,
   FeaturedPromoItemCopy,
@@ -52,6 +53,7 @@ describe('FeaturedPromoItemForm', () => {
       imports: [FeaturedPromoItemForm],
       providers: [
         provideNoopAnimations(),
+        provideRowAuditStub(),
         { provide: FeaturedPromoItemService, useValue: service },
         { provide: MessageService, useValue: messages },
         ConfirmationService,
@@ -405,5 +407,17 @@ describe('FeaturedPromoItemForm', () => {
         jasmine.objectContaining({ promotionPkid: 3, topic: n8n.topic, description: n8n.description }),
       );
     });
+  });
+
+  it('shows the change history badge when editing', async () => {
+    await create({ item: existing });
+
+    expect(auditBadgeTarget(fixture, '.form-actions')).toEqual({ tableName: 'FeaturedPromoItem', pkid: 5 });
+  });
+
+  it('shows no change history badge for a new item', async () => {
+    await create();
+
+    expect(auditBadgeTarget(fixture, '.form-actions')).toBeNull();
   });
 });

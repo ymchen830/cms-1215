@@ -4,7 +4,7 @@ using Dapper;
 
 namespace CMS.API.Repositories;
 
-public class AuthRepository(IDbConnectionFactory connectionFactory) : IAuthRepository
+public class AuthRepository(IDbConnectionFactory connectionFactory, IRowAuditWriter audit) : IAuthRepository
 {
     public async Task<LoginCredential?> GetCredentialAsync(string userId)
     {
@@ -32,7 +32,7 @@ public class AuthRepository(IDbConnectionFactory connectionFactory) : IAuthRepos
         const string sql = "UPDATE dbo.AppUser SET UserName = @UserName WHERE UserId = @UserId;";
 
         using var connection = connectionFactory.CreateConnection();
-        return await connection.ExecuteAsync(sql, new { UserId = userId, UserName = userName }) > 0;
+        return await UpdateAppUserAsync(connection, userId, sql, new { UserId = userId, UserName = userName });
     }
 
     public async Task<bool> UpdatePasswordAsync(string userId, string passwordHash)
@@ -45,6 +45,22 @@ public class AuthRepository(IDbConnectionFactory connectionFactory) : IAuthRepos
             """;
 
         using var connection = connectionFactory.CreateConnection();
-        return await connection.ExecuteAsync(sql, new { UserId = userId, PasswordHash = passwordHash }) > 0;
+        return await UpdateAppUserAsync(connection, userId, sql, new { UserId = userId, PasswordHash = passwordHash });
+    }
+
+    /// <summary>Runs an UPDATE of dbo.AppUser and writes its RowAudit row in the same transaction.</summary>
+    private async Task<bool> UpdateAppUserAsync(System.Data.IDbConnection connection, string userId, string sql, object parameters)
+    {
+        using var transaction = await connection.OpenTransactionAsync();
+        var before = await AppUserRepository.GetByIdAsync(connection, userId, transaction);
+        if (before is null || await connection.ExecuteAsync(sql, parameters, transaction) == 0)
+        {
+            return false;
+        }
+
+        var after = (await AppUserRepository.GetByIdAsync(connection, userId, transaction))!;
+        await audit.LogUpdateAsync(transaction, AppUserRepository.TableName, before, after);
+        transaction.Commit();
+        return true;
     }
 }

@@ -1,11 +1,12 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { TagModule } from 'primeng/tag';
+import { RowAuditBadgeComponent } from '../../../core/row-audit/row-audit-badge';
 import { AppUser } from '../app-user.model';
 import { AppUserService } from '../app-user.service';
 
@@ -14,7 +15,7 @@ const escapeHtml = (value: string): string =>
 
 @Component({
   selector: 'app-app-user-detail',
-  imports: [DatePipe, RouterLink, ButtonModule, TagModule, ConfirmDialogModule],
+  imports: [DatePipe, RouterLink, ButtonModule, TagModule, ConfirmDialogModule, RowAuditBadgeComponent],
   providers: [ConfirmationService],
   templateUrl: './app-user-detail.html',
   styleUrl: './app-user-detail.scss',
@@ -30,6 +31,7 @@ export class AppUserDetail implements OnInit {
   readonly loading = signal(true);
   readonly notFound = signal(false);
   readonly resetting = signal(false);
+  private readonly auditBadge = viewChild(RowAuditBadgeComponent);
 
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id') ?? '';
@@ -80,6 +82,7 @@ export class AppUserDetail implements OnInit {
       next: (user) => {
         this.user.set(user);
         this.resetting.set(false);
+        this.auditBadge()?.reload(); // the reset itself is a new audit row
         this.messages.add({ severity: 'success', summary: '重設成功', detail: '已重設為預設密碼' });
       },
       error: (err: HttpErrorResponse) => {

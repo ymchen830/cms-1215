@@ -1,12 +1,13 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
+import { RowAuditBadgeComponent } from '../../../core/row-audit/row-audit-badge';
 import { Partner } from '../partner.model';
 import { PartnerService } from '../partner.service';
 
 @Component({
   selector: 'app-partner-detail',
-  imports: [ButtonModule],
+  imports: [ButtonModule, RowAuditBadgeComponent],
   templateUrl: './partner-detail.html',
   styleUrl: './partner-detail.scss',
 })
