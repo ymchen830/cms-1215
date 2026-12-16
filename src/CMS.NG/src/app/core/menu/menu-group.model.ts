@@ -11,3 +11,12 @@ export interface MenuGroup {
   /** The group holds the Menu Editor item, so it must stay active. */
   isProtected: boolean;
 }
+
+/** Write DTO. pkid is ignored on create; a new group goes last, and an update keeps its place. */
+export interface MenuGroupRequest {
+  pkid: number;
+  labelEn: string;
+  labelZh: string;
+  icon: string;
+  isActive: boolean;
+}

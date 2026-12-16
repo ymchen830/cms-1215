@@ -8,4 +8,13 @@ public interface IMenuGroupRepository
     Task<IEnumerable<MenuGroup>> GetAllAsync();
 
     Task<MenuGroup?> GetByIdAsync(int pkid);
+
+    /// <summary>Adds the group after all others.</summary>
+    Task<MenuGroup> CreateAsync(MenuGroupRequest request);
+
+    /// <summary>Conflict: the request deactivates the group that holds the Menu Editor item.</summary>
+    Task<MenuWriteResult> UpdateAsync(MenuGroupRequest request);
+
+    /// <summary>Conflict: the group still has items.</summary>
+    Task<MenuWriteResult> DeleteAsync(int pkid);
 }

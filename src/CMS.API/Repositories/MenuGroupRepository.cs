@@ -1,11 +1,18 @@
+using System.Data;
 using CMS.API.Infrastructure;
 using CMS.API.Models;
 using Dapper;
+using Microsoft.Data.SqlClient;
 
 namespace CMS.API.Repositories;
 
-public class MenuGroupRepository(IDbConnectionFactory connectionFactory) : IMenuGroupRepository
+public class MenuGroupRepository(IDbConnectionFactory connectionFactory, IRowAuditWriter audit) : IMenuGroupRepository
 {
+    private const string TableName = "MenuGroup";
+
+    /// <summary>SQL Server error: the statement conflicted with a foreign key.</summary>
+    private const int ForeignKeyViolation = 547;
+
     private const string SelectSql = """
         SELECT g.pkid AS Pkid,
                g.LabelEn,
@@ -28,7 +35,107 @@ public class MenuGroupRepository(IDbConnectionFactory connectionFactory) : IMenu
     public async Task<MenuGroup?> GetByIdAsync(int pkid)
     {
         using var connection = connectionFactory.CreateConnection();
-        return await connection.QuerySingleOrDefaultAsync<MenuGroup>(
-            SelectSql + " WHERE g.pkid = @Pkid", new { Pkid = pkid, MenuRoutes.MenuEditor });
+        return await GetByIdAsync(connection, null, pkid);
+    }
+
+    public async Task<MenuGroup> CreateAsync(MenuGroupRequest request)
+    {
+        const string sql = """
+            INSERT INTO dbo.MenuGroup (LabelEn, LabelZh, Icon, SortOrder, IsActive)
+            SELECT @LabelEn, @LabelZh, @Icon, ISNULL(MAX(g.SortOrder), 0) + 1, @IsActive
+            FROM dbo.MenuGroup g;
+            SELECT CAST(SCOPE_IDENTITY() AS int);
+            """;
+
+        using var connection = connectionFactory.CreateConnection();
+        using var transaction = await connection.OpenTransactionAsync();
+        var pkid = await connection.ExecuteScalarAsync<int>(sql, Normalize(request), transaction);
+        var created = (await GetByIdAsync(connection, transaction, pkid))!;
+        await audit.LogInsertAsync(transaction, TableName, AuditedColumns.Of(created));
+        transaction.Commit();
+        return created;
+    }
+
+    public async Task<MenuWriteResult> UpdateAsync(MenuGroupRequest request)
+    {
+        // The protected group is checked in the same statement, and the Menu Editor item stays locked until the
+        // commit, so the item cannot be moved into the group while the group is being deactivated.
+        const string sql = """
+            UPDATE dbo.MenuGroup
+            SET LabelEn = @LabelEn,
+                LabelZh = @LabelZh,
+                Icon = @Icon,
+                IsActive = @IsActive
+            WHERE pkid = @Pkid
+              AND (@IsActive = 1 OR NOT EXISTS (SELECT 1
+                                                FROM dbo.MenuItem i WITH (UPDLOCK, HOLDLOCK)
+                                                WHERE i.Route = @MenuEditor AND i.MenuGroupPkid = @Pkid));
+            """;
+
+        using var connection = connectionFactory.CreateConnection();
+        using var transaction = await connection.OpenTransactionAsync();
+        var before = await GetByIdAsync(connection, transaction, request.Pkid);
+        if (before is null)
+        {
+            return MenuWriteResult.NotFound;
+        }
+
+        var updated = await connection.ExecuteAsync(sql, Normalize(request), transaction);
+        var after = await GetByIdAsync(connection, transaction, request.Pkid);
+        if (updated == 0 || after is null)
+        {
+            // Disposing the uncommitted transaction rolls it back.
+            return after is null ? MenuWriteResult.NotFound : MenuWriteResult.Conflict;
+        }
+
+        await audit.LogUpdateAsync(transaction, TableName, AuditedColumns.Of(before), AuditedColumns.Of(after));
+        transaction.Commit();
+        return MenuWriteResult.Done;
+    }
+
+    public async Task<MenuWriteResult> DeleteAsync(int pkid)
+    {
+        using var connection = connectionFactory.CreateConnection();
+        using var transaction = await connection.OpenTransactionAsync();
+        var deleted = await GetByIdAsync(connection, transaction, pkid);
+        try
+        {
+            if (deleted is null || await connection.ExecuteAsync(
+                    "DELETE FROM dbo.MenuGroup WHERE pkid = @Pkid;", new { Pkid = pkid }, transaction) == 0)
+            {
+                return MenuWriteResult.NotFound;
+            }
+        }
+        catch (SqlException ex) when (ex.Number == ForeignKeyViolation)
+        {
+            return MenuWriteResult.Conflict; // FK_MenuItem_MenuGroup: the group has items
+        }
+
+        await audit.LogDeleteAsync(transaction, TableName, AuditedColumns.Of(deleted));
+        transaction.Commit();
+        return MenuWriteResult.Done;
+    }
+
+    private static Task<MenuGroup?> GetByIdAsync(IDbConnection connection, IDbTransaction? transaction, int pkid) =>
+        connection.QuerySingleOrDefaultAsync<MenuGroup>(
+            SelectSql + " WHERE g.pkid = @Pkid", new { Pkid = pkid, MenuRoutes.MenuEditor }, transaction);
+
+    private static object Normalize(MenuGroupRequest r) => new
+    {
+        r.Pkid,
+        LabelEn = r.LabelEn.Trim(),
+        LabelZh = r.LabelZh.Trim(),
+        r.Icon,
+        IsActive = r.IsActive!.Value, // [Required]: the API has already refused null
+        MenuRoutes.MenuEditor,
+    };
+
+    /// <summary>
+    /// What the audit compares: the table's own columns only. ItemCount and IsProtected are calculated from
+    /// dbo.MenuItem, so another user's change there must not show up as a change of the group.
+    /// </summary>
+    private sealed record AuditedColumns(int Pkid, string LabelEn, string LabelZh, string Icon, int SortOrder, bool IsActive)
+    {
+        public static AuditedColumns Of(MenuGroup g) => new(g.Pkid, g.LabelEn, g.LabelZh, g.Icon, g.SortOrder, g.IsActive);
     }
 }

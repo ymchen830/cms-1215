@@ -1,0 +1,23 @@
+<p-select
+  [formControl]="control()"
+  [inputId]="inputId()"
+  [ariaLabelledBy]="labelId()"
+  [options]="options"
+  optionLabel="name"
+  optionValue="value"
+  [filter]="true"
+  filterPlaceholder="搜尋圖示名稱（英文）"
+  ariaFilterLabel="搜尋圖示"
+  emptyFilterMessage="查無圖示"
+  placeholder="請選擇圖示"
+  appendTo="body"
+  [virtualScroll]="true"
+  [virtualScrollItemSize]="43"
+>
+  <ng-template #selectedItem let-icon>
+    <span class="icon-option"><i [class]="icon.value" aria-hidden="true"></i> {{ icon.name }}</span>
+  </ng-template>
+  <ng-template #item let-icon>
+    <span class="icon-option icon-row"><i [class]="icon.value" aria-hidden="true"></i> {{ icon.name }}</span>
+  </ng-template>
+</p-select>

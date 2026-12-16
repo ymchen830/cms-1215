@@ -1,0 +1,41 @@
+.menu-tree,
+.menu-tree ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.menu-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  padding: 0.35rem 0.5rem;
+  border-bottom: 1px solid var(--app-card-border);
+}
+
+.group-row {
+  font-weight: 600;
+}
+
+.row-actions {
+  margin-left: auto;
+}
+
+.item-row {
+  padding-left: 2.5rem;
+}
+
+.menu-route,
+.state {
+  color: var(--app-text-muted);
+}
+
+.load-error {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  color: #dc2626;
+}

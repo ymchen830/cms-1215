@@ -8,6 +8,16 @@ namespace CMS.API.Tests.Fakes;
 /// </summary>
 public class FakeMenuStore
 {
+    /// <summary>Runs once, just before the next update or delete: another user's change after the controller's check.</summary>
+    public Action? BeforeWrite { get; set; }
+
+    public void RunBeforeWrite()
+    {
+        var action = BeforeWrite;
+        BeforeWrite = null;
+        action?.Invoke();
+    }
+
     public List<MenuGroup> Groups { get; } =
     [
         new() { Pkid = 4, LabelEn = "Archive", LabelZh = "封存", Icon = "pi pi-box", SortOrder = 4, IsActive = false },

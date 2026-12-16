@@ -1,0 +1,14 @@
+p-select {
+  width: 100%;
+}
+
+.icon-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+/* With the option's padding and the gap between options this makes 43px, the [virtualScrollItemSize]. */
+.icon-row {
+  height: 33px;
+}

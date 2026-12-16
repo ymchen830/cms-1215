@@ -13,7 +13,7 @@ export const routes: Routes = [
     path: '',
     canActivateChild: [authGuard],
     children: [
-      // 系統管理 Admin pages (app-roles, app-users, publish-statuses) also need the Admin role (adminGuard).
+      // 系統管理 Admin pages (app-roles, app-users, publish-statuses, menu-editor) also need the Admin role (adminGuard).
       // Home page: fixed, whatever the user's menu shows. It must be open to every signed-in user, because
       // adminGuard redirects here: an Admin page as home would redirect forever.
       { path: '', pathMatch: 'full', redirectTo: 'featured-promo-items' },
@@ -90,6 +90,11 @@ export const routes: Routes = [
       canActivate: [adminGuard],
       loadComponent: () =>
         import('./features/publish-statuses/publish-status-form/publish-status-form').then((m) => m.PublishStatusForm),
+    },
+    {
+      path: 'menu-editor',
+      canActivate: [adminGuard],
+      loadComponent: () => import('./features/menu-editor/menu-editor').then((m) => m.MenuEditor),
     },
     {
       path: 'partners',

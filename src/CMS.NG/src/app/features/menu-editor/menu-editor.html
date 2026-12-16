@@ -1,0 +1,86 @@
+<p-confirmdialog />
+
+<div class="page-header">
+  <h1>選單編輯 Menu Editor <span class="subtitle">側邊欄選單</span></h1>
+  <div class="actions">
+    <p-button class="add-group-btn" icon="pi pi-plus" label="新增群組" (onClick)="groupDialog.set({ group: null })" />
+  </div>
+</div>
+
+<div class="card">
+  @if (loadFailed()) {
+    <div class="load-error" role="alert">
+      <span>無法取得選單資料</span>
+      <p-button class="retry-btn" icon="pi pi-refresh" label="重試" size="small" severity="secondary" (onClick)="load()" />
+    </div>
+  }
+
+  @if (tree().length) {
+    <ul class="menu-tree">
+      @for (node of tree(); track node.group.pkid) {
+        <li>
+          <div class="menu-row group-row">
+            <i [class]="node.group.icon" aria-hidden="true"></i>
+            <span class="menu-label">{{ menuLabel(node.group) }}</span>
+            @if (!node.group.isActive) {
+              <p-tag severity="secondary" value="已停用" />
+            }
+            <span class="row-actions">
+              <p-button
+                class="edit-btn"
+                icon="pi pi-pencil"
+                [text]="true"
+                [rounded]="true"
+                severity="info"
+                [ariaLabel]="'編輯群組 ' + menuLabel(node.group)"
+                (onClick)="groupDialog.set({ group: node.group })"
+              />
+              <p-button
+                class="delete-btn"
+                icon="pi pi-trash"
+                [text]="true"
+                [rounded]="true"
+                severity="danger"
+                [ariaLabel]="'刪除群組 ' + menuLabel(node.group)"
+                (onClick)="confirmDelete(node.group)"
+              />
+            </span>
+          </div>
+          @if (node.items.length) {
+            <ul>
+              @for (item of node.items; track item.pkid) {
+                <li class="menu-row item-row">
+                  <i [class]="item.icon" aria-hidden="true"></i>
+                  <span class="menu-label">{{ menuLabel(item) }}</span>
+                  <code class="menu-route">{{ item.route }}</code>
+                  @if (!item.isActive) {
+                    <p-tag severity="secondary" value="已停用" />
+                  }
+                  @if (item.authorizedRoleCount === 0) {
+                    <p-tag severity="warn" value="尚未授權" title="除了 Admin，沒有角色看得到此項目" />
+                  }
+                  @if (!pageExists(item)) {
+                    <p-tag severity="danger" value="頁面不存在" title="此路由沒有對應的頁面，不會顯示在側邊欄" />
+                  }
+                </li>
+              }
+            </ul>
+          }
+        </li>
+      }
+    </ul>
+  } @else if (loading()) {
+    <p class="state">載入中…</p>
+  } @else if (!loadFailed()) {
+    <p class="state">尚無選單群組</p>
+  }
+</div>
+
+@if (groupDialog(); as dialog) {
+  <app-menu-group-dialog
+    [group]="dialog.group"
+    (saved)="onGroupSaved($event)"
+    (closed)="groupDialog.set(null)"
+    (outdated)="load()"
+  />
+}

@@ -50,6 +50,7 @@ describe('menuPages', () => {
     expect(pages).toContain({ route: '/courses', adminOnly: false });
     expect(pages).toContain({ route: '/app-roles', adminOnly: true });
     expect(pages).toContain({ route: '/publish-statuses', adminOnly: true });
+    expect(pages).toContain({ route: '/menu-editor', adminOnly: true });
     const paths = pages.map((p) => p.route);
     expect(paths).not.toContain('/login');
     expect(paths).not.toContain('/profile');

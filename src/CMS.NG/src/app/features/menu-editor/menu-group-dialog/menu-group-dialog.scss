@@ -1,0 +1,20 @@
+.hint {
+  color: var(--app-text-muted);
+}
+
+.save-error {
+  margin: 0 0 1rem;
+  color: #dc2626;
+}
+
+.dialog-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+
+  .history {
+    flex-basis: 100%; /* its own line: the latest change can be long */
+  }
+}
