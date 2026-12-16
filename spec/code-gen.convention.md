@@ -38,7 +38,8 @@
   - `p-multiselect` for n-n: `[maxSelectedLabels]="9999"`; wrap chips via `::ng-deep`
 
   ### Sidebar nav
-  - Add entry under the appropriate nav group in `app.html` / `app.ts`
+  - Add a `MenuItem` row under the appropriate group to the initial menu in `database/menu.sql` (and `INSERT` it into existing databases); the client reads the menu from `GET /api/menus/mine`
+  - `Route` is the list page's path. Only `Admin` sees a new item until it is granted to a role in `AppRoleMenuItem`
   
  
   ## Special Types

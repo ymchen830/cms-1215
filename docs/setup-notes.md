@@ -12,6 +12,8 @@ One-time environment setup for the CMS repo. Day-to-day rules live in [CLAUDE.md
 1. Create an empty database named `CMS` on `.\SQLEXPRESS`.
 2. Run the scripts in `database/`. Each begins with `USE [CMS]`.
    - The scripts are per-subsystem exports and **overlap**: `AppRole`, `AppUser`, `AppUserRole` and `SysConfig` are in both `auth.sql` and `admin.sql`; `Partner`, `PartnerCourseGroup`, `PublishStatus` and `TrainingCenter` are in both `course.sql` and `promotion.sql`. A second `CREATE TABLE` for the same table fails, so skip or ignore the duplicates.
+   - Run `menu.sql` after `auth.sql` or `admin.sql` (it references `AppRole`). It creates the sidebar menu tables and the initial menu; without it the sidebar shows 選單載入失敗. Create the `User` role first if you want it to get its default menu items.
+   - `menu.sql` contains Chinese text in UTF-8. With `sqlcmd`, add `-f 65001`.
 3. The connection string is `ConnectionStrings:DefaultConnection` in `src/CMS.API/appsettings.json` (Windows authentication, `Server=.\SQLEXPRESS;Database=CMS`). Override it locally with user secrets or an environment variable rather than committing a different server.
 
 ## API

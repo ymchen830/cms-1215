@@ -22,30 +22,46 @@
       </div>
 
       <nav class="nav">
-        @for (group of visibleNavGroups(); track group.label) {
+        @if (menu.failed()) {
+          <div class="nav-error" role="alert">
+            @if (!sidebarCollapsed()) {
+              <span>選單載入失敗</span>
+            }
+            <button type="button" title="選單載入失敗，重試" (click)="menu.reload()">
+              <i class="pi pi-refresh"></i>
+              @if (!sidebarCollapsed()) {
+                <span>重試</span>
+              }
+            </button>
+          </div>
+        }
+        @for (group of menu.groups(); track group.pkid) {
+          @let groupLabel = group.labelZh + ' ' + group.labelEn;
+          @let expanded = !collapsedGroups().has(group.pkid);
           <div class="nav-group">
             <button
               type="button"
               class="nav-group-header"
-              (click)="toggleGroup(group)"
-              [attr.aria-expanded]="group.expanded"
-              [attr.title]="group.label"
+              (click)="toggleGroup(group.pkid)"
+              [attr.aria-expanded]="expanded"
+              [attr.title]="groupLabel"
             >
               <i [class]="group.icon"></i>
               @if (!sidebarCollapsed()) {
-                <span class="nav-label">{{ group.label }}</span>
-                <i class="pi chevron" [class.pi-angle-down]="group.expanded" [class.pi-angle-right]="!group.expanded"></i>
+                <span class="nav-label">{{ groupLabel }}</span>
+                <i class="pi chevron" [class.pi-angle-down]="expanded" [class.pi-angle-right]="!expanded"></i>
               }
             </button>
 
-            @if (group.expanded) {
+            @if (expanded) {
               <ul class="nav-items">
-                @for (item of group.items; track item.route) {
+                @for (item of group.items; track item.pkid) {
+                  @let itemLabel = item.labelZh + ' ' + item.labelEn;
                   <li>
-                    <a class="nav-item" [routerLink]="item.route" routerLinkActive="active" [attr.title]="item.label">
+                    <a class="nav-item" [routerLink]="item.route" routerLinkActive="active" [attr.title]="itemLabel">
                       <i [class]="item.icon"></i>
                       @if (!sidebarCollapsed()) {
-                        <span class="nav-label">{{ item.label }}</span>
+                        <span class="nav-label">{{ itemLabel }}</span>
                       }
                     </a>
                   </li>

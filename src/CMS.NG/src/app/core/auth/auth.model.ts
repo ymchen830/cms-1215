@@ -30,5 +30,5 @@ export interface ChangePasswordRequest {
   confirmNewPassword: string;
 }
 
-/** Role that may see the 系統管理 Admin menu. */
+/** Role that may open the 系統管理 Admin pages (adminGuard). */
 export const ADMIN_ROLE = 'Admin';

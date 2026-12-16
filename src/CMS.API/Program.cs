@@ -65,6 +65,9 @@ builder.Services.AddScoped<ICourseRepository, CourseRepository>();
 builder.Services.AddScoped<ITrainingCenterRepository, TrainingCenterRepository>();
 builder.Services.AddScoped<IPromotion2Repository, Promotion2Repository>();
 builder.Services.AddScoped<IFeaturedPromoItemRepository, FeaturedPromoItemRepository>();
+builder.Services.AddScoped<IMenuGroupRepository, MenuGroupRepository>();
+builder.Services.AddScoped<IMenuItemRepository, MenuItemRepository>();
+builder.Services.AddScoped<IAppRoleMenuItemRepository, AppRoleMenuItemRepository>();
 builder.Services.AddScoped<IAuthRepository, AuthRepository>();
 builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
 

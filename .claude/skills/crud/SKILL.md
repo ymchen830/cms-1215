@@ -127,7 +127,7 @@ Build in this order:
     - `RowAuditBadgeComponent` in toolbar `#start`
 11. **Lazy route** — add to `{NG_PROJECT}/src/app/app.routes.ts`
     (route order: `/new` before `/:id`)
-12. **Sidebar entry** — add to `{NG_PROJECT}/src/app/app.html` and `app.ts` under
+12. **Menu entry** — the sidebar menu lives in the database, not in the client. Add a `MenuItem` row for the list page's route to the initial menu in `database/menu.sql`, and show the user the `INSERT` for databases that already have a menu. Put it under
     MENU_GROUP (create new group if it doesn't exist)
 13. **Lookup endpoint** (if this table is used as an FK target elsewhere) —
     add to `{API_PROJECT}/{API_PROJECT}/Controllers/LookupsController.cs` and

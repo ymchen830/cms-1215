@@ -76,6 +76,15 @@ public class CmsApiFactory : WebApplicationFactory<Program>
             services.RemoveAll<IFeaturedPromoItemRepository>();
             services.AddSingleton<IFeaturedPromoItemRepository, FakeFeaturedPromoItemRepository>();
 
+            services.RemoveAll<IMenuGroupRepository>();
+            services.AddSingleton<IMenuGroupRepository, FakeMenuGroupRepository>();
+
+            services.RemoveAll<IMenuItemRepository>();
+            services.AddSingleton<IMenuItemRepository, FakeMenuItemRepository>();
+
+            services.RemoveAll<IAppRoleMenuItemRepository>();
+            services.AddSingleton<IAppRoleMenuItemRepository, FakeAppRoleMenuItemRepository>();
+
             services.RemoveAll<IAuthRepository>();
             services.AddSingleton<IAuthRepository, FakeAuthRepository>();
 

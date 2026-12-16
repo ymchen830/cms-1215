@@ -58,6 +58,7 @@ public sealed class AdminAuthorizationTests : IDisposable
         "/api/lookups/publishStatuses",
         "/api/lookups/partners",
         "/api/lookups/courseGroups",
+        "/api/menus/mine",
     ];
 
     // ---------- Admin-only: 403 for non-Admin ----------

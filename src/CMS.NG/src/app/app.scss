@@ -76,6 +76,32 @@
   font-weight: 500;
 }
 
+.nav-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.7rem 0.9rem;
+
+  button {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.3rem 0.6rem;
+    border: 1px solid var(--app-sidebar-border);
+    border-radius: 6px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--app-sidebar-bg-active);
+    }
+  }
+}
+
 .nav-items {
   margin: 0;
   padding: 0;

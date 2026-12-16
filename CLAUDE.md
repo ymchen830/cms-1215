@@ -26,7 +26,8 @@ First-time setup: see [docs/setup-notes.md](docs/setup-notes.md).
 - `PUT` takes pkid from the body; search is `POST /api/{plural}/query`; FK dropdowns use `/api/lookups/{plural}`.
 - SQL: parameterized Dapper only; `RTRIM()` every `nchar` column; `date`/`time` map to `DateOnly`/`TimeOnly`.
 - Every new repository needs a fake in `CMS.API.Tests/Fakes`, swapped in `CmsApiFactory`, plus endpoint tests.
-- Frontend per table: `features/{table-plural}/` with `{table}-list`, `-detail`, `-form`, `{table}.model.ts`, `{table}.service.ts`; add routes in `app.routes.ts` and a sidebar entry in `app.html` / `app.ts`.
+- Frontend per table: `features/{table-plural}/` with `{table}-list`, `-detail`, `-form`, `{table}.model.ts`, `{table}.service.ts`; add routes in `app.routes.ts`.
+- The sidebar menu lives in the database (`MenuGroup`, `MenuItem`, `AppRoleMenuItem`), never in the client. Add a new feature's entry page to the initial menu in `database/menu.sql`, and `INSERT` it into existing databases. Menus only decide what is shown; protect pages with `adminGuard` and APIs with `[Authorize]`.
 - UI text is Traditional Chinese, using the labels in the spec's Localization section.
 - API base URL comes from `environment.apiUrl`.
 

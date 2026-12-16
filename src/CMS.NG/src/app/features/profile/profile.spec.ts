@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
+import { environment } from '@env/environment';
 import { MessageService } from 'primeng/api';
 import { App } from '../../app';
 import { UserProfile } from '../../core/auth/auth.model';
@@ -112,6 +113,7 @@ describe('Profile', () => {
     await create();
     const shell = TestBed.createComponent(App);
     shell.detectChanges();
+    http.expectOne(`${environment.apiUrl}/menus/mine`).flush([]); // the shell's sidebar
     const headerName = () => (shell.nativeElement as HTMLElement).querySelector('.topbar .user-name')?.textContent;
     expect(headerName()).toContain('Alice Chen');
 

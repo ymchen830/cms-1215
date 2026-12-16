@@ -14,7 +14,8 @@ export const routes: Routes = [
     canActivateChild: [authGuard],
     children: [
       // 系統管理 Admin pages (app-roles, app-users, publish-statuses) also need the Admin role (adminGuard).
-      // Home page: the first menu item, visible to every signed-in user (Admin pages may be hidden).
+      // Home page: fixed, whatever the user's menu shows. It must be open to every signed-in user, because
+      // adminGuard redirects here: an Admin page as home would redirect forever.
       { path: '', pathMatch: 'full', redirectTo: 'featured-promo-items' },
     {
       path: 'app-roles',

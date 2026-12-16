@@ -48,6 +48,7 @@ public sealed class AuthorizationTests : IDisposable
         "/api/featuredPromoItems",
         "/api/lookups/appRoles",
         "/api/rowaudit?tableName=Course&pkid=1",
+        "/api/menus/mine",
     ];
 
     // ---------- 401 without a valid token ----------
