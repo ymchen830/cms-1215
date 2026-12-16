@@ -14,6 +14,7 @@ public class MenuGroupsController(IMenuGroupRepository repository) : ControllerB
 {
     private const string ProtectedMessage = "「選單編輯」是管理選單的唯一入口，不能停用或刪除";
     private const string HasItemsMessage = "此群組底下還有項目，請先移走或刪除";
+    private const string OutdatedOrderMessage = "選單群組已有變動，請重新整理後再調整順序";
 
     /// <summary>All menu groups in display order, inactive ones included.</summary>
     [HttpGet]
@@ -67,6 +68,13 @@ public class MenuGroupsController(IMenuGroupRepository repository) : ControllerB
             _ => Ok(await repository.GetByIdAsync(request.Pkid)),
         };
     }
+
+    /// <summary>Save the order of the groups. The list must hold every current group exactly once.</summary>
+    [HttpPut("order")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> Reorder([FromBody] MenuGroupOrderRequest request) =>
+        await repository.ReorderAsync(request.Pkids!) ? NoContent() : BadRequest(new { message = OutdatedOrderMessage });
 
     /// <summary>Delete a group. Rejected while it still has items, inactive ones included.</summary>
     [HttpDelete("{id:int}")]

@@ -42,6 +42,15 @@ public class FakeMenuGroupRepository(FakeMenuStore store) : IMenuGroupRepository
         return Task.FromResult(MenuWriteResult.Done);
     }
 
+    public Task<bool> ReorderAsync(IReadOnlyList<int> pkids)
+    {
+        store.RunBeforeWrite();
+        if (!store.Groups.Select(g => g.Pkid).Order().SequenceEqual(pkids.Order())) return Task.FromResult(false);
+
+        store.Groups.ForEach(g => g.SortOrder = pkids.ToList().IndexOf(g.Pkid) + 1);
+        return Task.FromResult(true);
+    }
+
     public Task<MenuWriteResult> DeleteAsync(int pkid)
     {
         store.RunBeforeWrite();

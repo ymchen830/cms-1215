@@ -15,6 +15,13 @@
     </div>
   }
 
+  @if (outdated()) {
+    <div class="load-error" role="alert">
+      <span>選單已有變動，順序沒有儲存。請重新整理後再調整</span>
+      <p-button class="refresh-btn" icon="pi pi-refresh" label="重新整理" size="small" severity="secondary" (onClick)="load()" />
+    </div>
+  }
+
   @if (tree().length) {
     <ul class="menu-tree">
       @for (node of tree(); track node.group.pkid) {
@@ -24,6 +31,12 @@
             <span class="menu-label">{{ menuLabel(node.group) }}</span>
             <app-menu-tags [entry]="node.group" />
             <span class="row-actions">
+              <app-move-buttons
+                [name]="'群組 ' + menuLabel(node.group)"
+                [first]="$first"
+                [last]="$last"
+                (moved)="move(null, node.group.pkid, $event)"
+              />
               <p-button
                 class="edit-btn"
                 icon="pi pi-pencil"
@@ -55,6 +68,14 @@
                   @if (!pageExists(item)) {
                     <p-tag severity="danger" value="頁面不存在" title="此路由沒有對應的頁面，不會顯示在側邊欄" />
                   }
+                  <span class="row-actions">
+                    <app-move-buttons
+                      [name]="'項目 ' + menuLabel(item)"
+                      [first]="$first"
+                      [last]="$last"
+                      (moved)="move(node.group.pkid, item.pkid, $event)"
+                    />
+                  </span>
                 </li>
               }
             </ul>

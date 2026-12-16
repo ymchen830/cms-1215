@@ -8,4 +8,7 @@ public interface IMenuItemRepository
     Task<IEnumerable<MenuItem>> GetAllAsync();
 
     Task<MenuItem?> GetByIdAsync(int pkid);
+
+    /// <summary>Puts the items of one group in this order. False, with nothing changed: the list is not exactly the group's current items.</summary>
+    Task<bool> ReorderAsync(int menuGroupPkid, IReadOnlyList<int> pkids);
 }

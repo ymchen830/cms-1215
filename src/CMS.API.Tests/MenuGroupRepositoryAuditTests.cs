@@ -175,6 +175,7 @@ public class MenuGroupRepositoryAuditTests
             if (sql.Contains("INSERT INTO dbo.MenuGroup"))
             {
                 Assert.Contains("ISNULL(MAX(g.SortOrder), 0) + 1", sql);
+                Assert.Contains("FROM dbo.MenuGroup g WITH (UPDLOCK, HOLDLOCK)", sql); // still the last place if a reorder runs
                 var group = Apply(new MenuGroup { Pkid = 100, SortOrder = Rows.Max(g => g.SortOrder) + 1 }, cmd);
                 Rows.Add(group);
                 return group.Pkid;

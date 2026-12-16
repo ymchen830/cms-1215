@@ -15,6 +15,9 @@ public interface IMenuGroupRepository
     /// <summary>Conflict: the request deactivates the group that holds the Menu Editor item.</summary>
     Task<MenuWriteResult> UpdateAsync(MenuGroupRequest request);
 
+    /// <summary>Puts the groups in this order. False, with nothing changed: the list is not exactly the current groups.</summary>
+    Task<bool> ReorderAsync(IReadOnlyList<int> pkids);
+
     /// <summary>Conflict: the group still has items.</summary>
     Task<MenuWriteResult> DeleteAsync(int pkid);
 }

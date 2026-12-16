@@ -134,13 +134,6 @@ describe('MenuEditor', () => {
     expect(row('課程 Course').querySelector('i.pi.pi-graduation-cap')).not.toBeNull();
   });
 
-  it('shows the items read-only', () => {
-    start();
-    answerTree();
-
-    expect(row('課程 Course').querySelector('button, a, input')).toBeNull();
-  });
-
   it('says so when there are no groups yet', () => {
     start();
     answerTree([], []);

@@ -13,6 +13,16 @@ public class FakeMenuItemRepository(FakeMenuStore store) : IMenuItemRepository
     public Task<MenuItem?> GetByIdAsync(int pkid) =>
         Task.FromResult(store.Items.Where(i => i.Pkid == pkid).Select(Read).FirstOrDefault());
 
+    public Task<bool> ReorderAsync(int menuGroupPkid, IReadOnlyList<int> pkids)
+    {
+        store.RunBeforeWrite();
+        var rows = store.Items.Where(i => i.MenuGroupPkid == menuGroupPkid).ToList();
+        if (!rows.Select(i => i.Pkid).Order().SequenceEqual(pkids.Order())) return Task.FromResult(false);
+
+        rows.ForEach(i => i.SortOrder = pkids.ToList().IndexOf(i.Pkid) + 1);
+        return Task.FromResult(true);
+    }
+
     /// <summary>A copy of the row with its calculated columns, like the repository's SELECT.</summary>
     private MenuItem Read(MenuItem row) => new()
     {
