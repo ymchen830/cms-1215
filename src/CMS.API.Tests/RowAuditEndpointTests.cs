@@ -75,6 +75,7 @@ public sealed class RowAuditEndpointTests : IDisposable
     [InlineData("AppRole", HttpStatusCode.Forbidden)]
     [InlineData("PublishStatus", HttpStatusCode.Forbidden)]
     [InlineData("MenuGroup", HttpStatusCode.Forbidden)]
+    [InlineData("MenuItem", HttpStatusCode.Forbidden)]
     [InlineData("SomethingElse", HttpStatusCode.Forbidden)]
     [InlineData("Course", HttpStatusCode.OK)]
     [InlineData("CourseGroup", HttpStatusCode.OK)]

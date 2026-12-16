@@ -113,9 +113,13 @@ public class MenuGroupRepository(IDbConnectionFactory connectionFactory, IRowAud
         return MenuWriteResult.Done;
     }
 
+    /// <summary>
+    /// In a transaction the group is locked until the commit, before any item is: MenuItemRepository locks in the same
+    /// order, so saving a group and moving an item into it wait for each other instead of deadlocking.
+    /// </summary>
     private static Task<MenuGroup?> GetByIdAsync(IDbConnection connection, IDbTransaction? transaction, int pkid) =>
         connection.QuerySingleOrDefaultAsync<MenuGroup>(
-            SelectSql + " WHERE g.pkid = @Pkid", new { Pkid = pkid, MenuRoutes.MenuEditor }, transaction);
+            SelectSql + (transaction is null ? "" : " WITH (UPDLOCK)") + " WHERE g.pkid = @Pkid", new { Pkid = pkid, MenuRoutes.MenuEditor }, transaction);
 
     private static object Normalize(MenuGroupRequest r) => new
     {

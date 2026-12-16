@@ -62,7 +62,7 @@ public class FakeMenuGroupRepository(FakeMenuStore store) : IMenuGroupRepository
             SortOrder = row.SortOrder,
             IsActive = row.IsActive,
             ItemCount = items.Count,
-            IsProtected = items.Any(i => i.Route == MenuRoutes.MenuEditor),
+            IsProtected = items.Any(i => MenuRoutes.IsMenuEditor(i.Route)),
         };
     }
 }

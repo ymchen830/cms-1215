@@ -8,7 +8,7 @@ namespace CMS.API.Tests.Fakes;
 /// </summary>
 public class FakeMenuStore
 {
-    /// <summary>Runs once, just before the next update, delete or replacement: another user's change after the controller's check.</summary>
+    /// <summary>Runs once, just before the next item create, or any update, delete or replacement: another user's change after the controller's check.</summary>
     public Action? BeforeWrite { get; set; }
 
     public void RunBeforeWrite()
