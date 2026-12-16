@@ -11,4 +11,10 @@ public class MenuItem
     public string Icon { get; set; } = string.Empty;
     public int SortOrder { get; set; }
     public bool IsActive { get; set; }
+
+    /// <summary>Roles that see the item, not counting Admin, which sees every item.</summary>
+    public int AuthorizedRoleCount { get; set; }
+
+    /// <summary>This is the Menu Editor item, so it must stay reachable.</summary>
+    public bool IsProtected { get; set; }
 }

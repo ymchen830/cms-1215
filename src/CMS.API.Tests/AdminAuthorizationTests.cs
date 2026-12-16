@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Authorization;
 namespace CMS.API.Tests;
 
 /// <summary>
-/// Role-based authorization: the 系統管理 Admin features (AppRole, AppUser, PublishStatus and the AppRole lookup)
+/// Role-based authorization: the 系統管理 Admin features (AppRole, AppUser, PublishStatus, menu maintenance and the AppRole lookup)
 /// need the "Admin" role claim; other signed-in users get 403. The other features stay open to every signed-in user.
 /// </summary>
 public sealed class AdminAuthorizationTests : IDisposable
@@ -45,6 +45,10 @@ public sealed class AdminAuthorizationTests : IDisposable
         { "POST", "/api/publishStatuses/query", "{}" },
         { "GET", "/api/publishStatuses/1", null },
         { "DELETE", "/api/publishStatuses/1", null },
+        { "GET", "/api/menuGroups", null },
+        { "GET", "/api/menuGroups/1", null },
+        { "GET", "/api/menuItems", null },
+        { "GET", "/api/menuItems/1", null },
         { "GET", "/api/lookups/appRoles", null },
     };
 
@@ -121,6 +125,8 @@ public sealed class AdminAuthorizationTests : IDisposable
     [InlineData("/api/appRoles")]
     [InlineData("/api/appUsers")]
     [InlineData("/api/publishStatuses")]
+    [InlineData("/api/menuGroups")]
+    [InlineData("/api/menuItems")]
     [InlineData("/api/lookups/appRoles")]
     public async Task AdminEndpoint_AdminRole_Returns200(string url)
     {
@@ -158,7 +164,15 @@ public sealed class AdminAuthorizationTests : IDisposable
             .Select(t => t.Name)
             .Order();
 
-        Assert.Equal([nameof(AppRolesController), nameof(AppUsersController), nameof(PublishStatusesController)], adminOnly);
+        Assert.Equal(
+            [
+                nameof(AppRolesController),
+                nameof(AppUsersController),
+                nameof(MenuGroupsController),
+                nameof(MenuItemsController),
+                nameof(PublishStatusesController),
+            ],
+            adminOnly);
     }
 
     [Fact]

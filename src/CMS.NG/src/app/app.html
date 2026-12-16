@@ -39,7 +39,7 @@
           <p class="nav-loading">載入中…</p>
         }
         @for (group of menu.groups(); track group.pkid) {
-          @let groupLabel = group.labelZh + ' ' + group.labelEn;
+          @let groupLabel = menuLabel(group);
           @let expanded = !collapsedGroups().has(group.pkid);
           <div class="nav-group">
             <button
@@ -59,7 +59,7 @@
             @if (expanded) {
               <ul class="nav-items">
                 @for (item of group.items; track item.pkid) {
-                  @let itemLabel = item.labelZh + ' ' + item.labelEn;
+                  @let itemLabel = menuLabel(item);
                   <li>
                     <a class="nav-item" [routerLink]="item.route" routerLinkActive="active" [attr.title]="itemLabel">
                       <i [class]="item.icon"></i>

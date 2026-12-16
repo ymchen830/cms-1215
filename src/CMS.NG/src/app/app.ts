@@ -3,6 +3,7 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/rou
 import { ButtonModule } from 'primeng/button';
 import { ToastModule } from 'primeng/toast';
 import { AuthService } from './core/auth/auth.service';
+import { menuLabel } from './core/menu/menu-label';
 import { MenuService } from './core/menu/menu.service';
 
 @Component({
@@ -17,6 +18,7 @@ export class App {
   private readonly router = inject(Router);
 
   protected readonly title = 'CMS';
+  protected readonly menuLabel = menuLabel;
   protected readonly sidebarCollapsed = signal(false);
 
   /** pkids of the menu groups the user has collapsed; kept when the menu is reloaded. */

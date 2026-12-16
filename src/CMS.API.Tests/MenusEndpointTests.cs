@@ -7,7 +7,7 @@ namespace CMS.API.Tests;
 
 /// <summary>
 /// Endpoint tests for GET /api/menus/mine: which groups and items each signed-in user gets in their sidebar.
-/// The menu tree and role grants are in Fakes/FakeMenu*Repository and FakeAppRoleMenuItemRepository.
+/// The menu tree and role grants are in Fakes/FakeMenuStore.
 /// </summary>
 public sealed class MenusEndpointTests : IDisposable
 {
@@ -52,7 +52,7 @@ public sealed class MenusEndpointTests : IDisposable
             [
                 "Home: /featured-promo-items",
                 "Course: /courses, /partners, /course-groups",
-                "Admin: /app-roles, /app-users",
+                "Admin: /app-roles, /app-users, /menu-editor",
             ],
             await GetSidebarAsync("Admin"));
     }

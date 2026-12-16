@@ -9,4 +9,10 @@ public class MenuGroup
     public string Icon { get; set; } = string.Empty;
     public int SortOrder { get; set; }
     public bool IsActive { get; set; }
+
+    /// <summary>Items in the group, inactive ones included.</summary>
+    public int ItemCount { get; set; }
+
+    /// <summary>The group holds the Menu Editor item, so it must stay active.</summary>
+    public bool IsProtected { get; set; }
 }
