@@ -22,9 +22,25 @@
 }
 
 .week-label {
-  min-width: 9rem;
+  min-width: 12rem;
   text-align: center;
   font-weight: 600;
+}
+
+.go-to-label {
+  margin-left: 1rem;
+  color: var(--app-text-muted);
+}
+
+:host ::ng-deep .go-to-date {
+  .p-datepicker-input {
+    flex: none;
+    width: 8rem;
+  }
+
+  .p-datepicker-dropdown {
+    flex: none;
+  }
 }
 
 .loading-icon {

@@ -1,12 +1,14 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
+import { DatePickerModule } from 'primeng/datepicker';
 import { TabsModule } from 'primeng/tabs';
 import { formatDate, parseDate } from '../../courses/course-date';
 import { FeaturedPromoItemForm } from '../featured-promo-item-form/featured-promo-item-form';
-import { addDays, dayLabel, mondayOf, shortDate, weekDays } from '../featured-promo-item-week';
+import { addDays, dayLabel, mondayOf, weekDays, weekLabel } from '../featured-promo-item-week';
 import {
   FeaturedPromoItem,
   FeaturedPromoItemCopy,
@@ -55,7 +57,7 @@ const escapeHtml = (value: string): string =>
 
 @Component({
   selector: 'app-featured-promo-item-list',
-  imports: [ButtonModule, ConfirmDialogModule, TabsModule, FeaturedPromoItemForm],
+  imports: [FormsModule, ButtonModule, ConfirmDialogModule, DatePickerModule, TabsModule, FeaturedPromoItemForm],
   providers: [ConfirmationService],
   templateUrl: './featured-promo-item-list.html',
   styleUrl: './featured-promo-item-list.scss',
@@ -83,11 +85,8 @@ export class FeaturedPromoItemList implements OnInit {
   readonly copied = signal<FeaturedPromoItemCopy | null>(null);
   readonly editing = signal<EditTarget | null>(null);
 
-  /** `3/16 -- 3/22`. */
-  readonly weekLabel = computed(() => {
-    const monday = this.weekStart();
-    return `${shortDate(monday)} -- ${shortDate(addDays(monday, 6))}`;
-  });
+  /** `2026/3/16 -- 3/22`. */
+  readonly weekLabel = computed(() => weekLabel(this.weekStart()));
 
   /** Monday to Sunday, each with slots 1-3 (filled or empty). */
   readonly days = computed<DayGroup[]>(() => {
@@ -180,6 +179,11 @@ export class FeaturedPromoItemList implements OnInit {
 
   thisWeek(): void {
     this.showWeek(mondayOf(new Date()));
+  }
+
+  /** Jumps to the week containing the day picked in the calendar. */
+  goToDate(date: Date): void {
+    this.showWeek(mondayOf(date));
   }
 
   isEditing(date: string, slot: number): boolean {

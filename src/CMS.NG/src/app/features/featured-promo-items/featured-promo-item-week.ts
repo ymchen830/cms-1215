@@ -20,6 +20,13 @@ export function shortDate(date: Date): string {
   return `${date.getMonth() + 1}/${date.getDate()}`;
 }
 
+/** `2026/3/16 -- 3/22`; the year is repeated when the week crosses into the next one. */
+export function weekLabel(monday: Date): string {
+  const sunday = addDays(monday, 6);
+  const endYear = sunday.getFullYear() === monday.getFullYear() ? '' : `${sunday.getFullYear()}/`;
+  return `${monday.getFullYear()}/${shortDate(monday)} -- ${endYear}${shortDate(sunday)}`;
+}
+
 /** `3/16 (一)`. */
 export function dayLabel(date: Date): string {
   return `${shortDate(date)} (${WEEKDAYS[date.getDay()]})`;

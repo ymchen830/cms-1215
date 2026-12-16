@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { MessageService } from 'primeng/api';
+import { Confirmation, ConfirmationService, MessageService } from 'primeng/api';
 import { of, throwError } from 'rxjs';
 import {
   FeaturedPromoItem,
@@ -40,6 +40,8 @@ describe('FeaturedPromoItemForm', () => {
   let component: FeaturedPromoItemForm;
   let saved: FeaturedPromoItem[];
   let cancelled: number;
+  let outdated: number;
+  let confirm: jasmine.Spy;
 
   const el = () => fixture.nativeElement as HTMLElement;
   const errors = () => Array.from(el().querySelectorAll('small.error')).map((e) => e.textContent?.trim());
@@ -52,8 +54,10 @@ describe('FeaturedPromoItemForm', () => {
         provideNoopAnimations(),
         { provide: FeaturedPromoItemService, useValue: service },
         { provide: MessageService, useValue: messages },
+        ConfirmationService,
       ],
     }).compileComponents();
+    confirm = spyOn(TestBed.inject(ConfirmationService), 'confirm');
 
     fixture = TestBed.createComponent(FeaturedPromoItemForm);
     component = fixture.componentInstance;
@@ -64,10 +68,21 @@ describe('FeaturedPromoItemForm', () => {
     fixture.componentRef.setInput('seed', inputs.seed ?? null);
     saved = [];
     cancelled = 0;
+    outdated = 0;
     component.saved.subscribe((item) => saved.push(item));
     component.cancelled.subscribe(() => cancelled++);
+    component.outdated.subscribe(() => outdated++);
     fixture.detectChanges();
   };
+
+  /** Picks a promotion the way the autocomplete does. */
+  const pick = (promotion: Promotion2Lookup) => {
+    component.form.controls.promotion.setValue(promotion);
+    component.onPromotionSelect(promotion);
+    fixture.detectChanges();
+  };
+  const question = () => confirm.calls.mostRecent().args[0] as Confirmation;
+  const texts = () => [component.form.controls.topic.value, component.form.controls.description.value];
 
   const submit = () => {
     (el().querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
@@ -135,6 +150,16 @@ describe('FeaturedPromoItemForm', () => {
 
       expect(component.form.controls.topic.value).toBe('我的主題');
       expect(component.form.controls.description.value).toBe('我的說明');
+      expect(confirm).not.toHaveBeenCalled();
+    });
+
+    it('replaces the first promotion\'s untouched texts when another one is picked', () => {
+      pick(skill);
+      component.form.controls.promotion.setValue(null); // cleared while retyping the PromoCode
+      pick(n8n);
+
+      expect(texts()).toEqual([n8n.topic, n8n.description]);
+      expect(confirm).not.toHaveBeenCalled();
     });
 
     it('creates the item for its slot with Promotion_pkid set from the PromoCode lookup', () => {
@@ -200,6 +225,7 @@ describe('FeaturedPromoItemForm', () => {
       expect(messages.add).toHaveBeenCalledWith(
         jasmine.objectContaining({ severity: 'error', detail: '此版位已有上稿資料' }),
       );
+      expect(outdated).toBe(1);
       expect(saved).toEqual([]);
       expect(component.saving()).toBeFalse();
     });
@@ -211,6 +237,7 @@ describe('FeaturedPromoItemForm', () => {
       submit();
 
       expect(messages.add).toHaveBeenCalledWith(jasmine.objectContaining({ severity: 'error', detail: '輸入資料有誤' }));
+      expect(outdated).toBe(0);
     });
 
     it('cancel closes the form without saving', () => {
@@ -271,8 +298,8 @@ describe('FeaturedPromoItemForm', () => {
 
     it('updates the item (key included) with the newly picked promotion', () => {
       service.update.and.callFake((r: FeaturedPromoItemRequest) => of({ ...existing, topic: r.topic, promotion: n8n }));
-      component.form.controls.promotion.setValue(n8n);
-      component.onPromotionSelect(n8n); // topic / description already filled: kept
+      pick(n8n);
+      question().reject!(); // keep the edited texts
       component.form.controls.topic.setValue('改過的主題');
 
       submit();
@@ -307,7 +334,76 @@ describe('FeaturedPromoItemForm', () => {
       expect(messages.add).toHaveBeenCalledWith(
         jasmine.objectContaining({ severity: 'error', detail: '找不到此上稿資料' }),
       );
+      expect(outdated).toBe(1);
       expect(saved).toEqual([]);
+    });
+  });
+
+  describe('changing the promotion of an existing item', () => {
+    it('replaces texts that are still the old promotion\'s own, without asking', async () => {
+      await create({ item: { ...existing, topic: skill.topic, description: skill.description } });
+
+      pick(n8n);
+
+      expect(texts()).toEqual([n8n.topic, n8n.description]);
+      expect(confirm).not.toHaveBeenCalled();
+    });
+
+    it('asks before replacing edited texts and replaces them when accepted', async () => {
+      await create({ item: existing });
+
+      pick(n8n);
+
+      expect(confirm).toHaveBeenCalledTimes(1);
+      expect(question().message).toContain('主題與說明');
+      expect(texts()).toEqual(['自訂主題', '自訂說明']); // unchanged until answered
+
+      question().accept!();
+      expect(texts()).toEqual([n8n.topic, n8n.description]);
+    });
+
+    it('keeps edited texts when rejected', async () => {
+      await create({ item: existing });
+
+      pick(n8n);
+      question().reject!();
+
+      expect(texts()).toEqual(['自訂主題', '自訂說明']);
+      expect(component.form.controls.promotion.value).toEqual(n8n);
+    });
+
+    it('asks only about the edited text and replaces the untouched one', async () => {
+      await create({ item: { ...existing, topic: skill.topic } });
+
+      pick(n8n);
+
+      expect(texts()).toEqual([n8n.topic, '自訂說明']);
+      expect(question().message).toContain('說明');
+      expect(question().message).not.toContain('主題');
+    });
+
+    it('does not ask when the same promotion is picked again', async () => {
+      await create({ item: existing });
+
+      pick(skill);
+
+      expect(texts()).toEqual(['自訂主題', '自訂說明']);
+      expect(confirm).not.toHaveBeenCalled();
+    });
+
+    it('does not save until the question is answered', async () => {
+      await create({ item: existing });
+      service.update.and.returnValue(of(existing));
+
+      pick(n8n);
+      submit();
+      expect(service.update).not.toHaveBeenCalled();
+
+      question().accept!();
+      submit();
+      expect(service.update).toHaveBeenCalledOnceWith(
+        jasmine.objectContaining({ promotionPkid: 3, topic: n8n.topic, description: n8n.description }),
+      );
     });
   });
 });

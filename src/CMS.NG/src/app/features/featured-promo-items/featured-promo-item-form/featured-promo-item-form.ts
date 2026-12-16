@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject, input, output, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { MessageService } from 'primeng/api';
+import { ConfirmationService, MessageService } from 'primeng/api';
 import { AutoCompleteModule } from 'primeng/autocomplete';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
@@ -22,6 +22,7 @@ const REQUIRED_TEXT = ['topic', 'description'] as const;
  * Inline Edit / New form of one slot (date + training center + slot) on the list page.
  * Edit: `item` is the existing record. New: `item` is null and the form starts empty, or with the
  * copied values in `seed` (Paste).
+ * Questions are shown by the `p-confirmdialog` of the host page, which provides the ConfirmationService.
  */
 @Component({
   selector: 'app-featured-promo-item-form',
@@ -33,6 +34,7 @@ export class FeaturedPromoItemForm implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly service = inject(FeaturedPromoItemService);
   private readonly messages = inject(MessageService);
+  private readonly confirmation = inject(ConfirmationService);
 
   /** ISO `yyyy-MM-dd` day of the slot. */
   readonly scheduleOn = input.required<string>();
@@ -45,10 +47,17 @@ export class FeaturedPromoItemForm implements OnInit {
 
   readonly saved = output<FeaturedPromoItem>();
   readonly cancelled = output<void>();
+  /** The save failed because someone else changed the schedule: what the page shows is out of date. */
+  readonly outdated = output<void>();
 
   readonly saving = signal(false);
   /** PromoCode matches offered by the autocomplete. */
   readonly suggestions = signal<Promotion2Lookup[]>([]);
+
+  /** Promotion the current texts belong to; kept while the PromoCode is being retyped. */
+  private textPromotion: Promotion2Lookup | null = null;
+  /** True while the user is asked whether to replace the texts; nothing is saved meanwhile. */
+  private askingOverwrite = false;
 
   readonly form = this.fb.group({
     promotion: this.fb.control<Promotion2Lookup | null>(null, [Validators.required]),
@@ -63,6 +72,7 @@ export class FeaturedPromoItemForm implements OnInit {
   ngOnInit(): void {
     const source = this.item() ?? this.seed();
     if (source) {
+      this.textPromotion = source.promotion;
       this.form.setValue({
         promotion: source.promotion,
         topic: source.topic,
@@ -82,14 +92,27 @@ export class FeaturedPromoItemForm implements OnInit {
     });
   }
 
-  /** Picking a promotion fills the topic and description that are still blank. */
+  /**
+   * Picking a promotion fills the topic and description that are blank or still the previous
+   * promotion's own texts. Texts edited by hand are replaced only when the user agrees.
+   */
   onPromotionSelect(promotion: Promotion2Lookup): void {
-    const { topic, description } = this.form.controls;
-    if (!topic.value.trim()) {
-      topic.setValue(promotion.topic);
+    const previous = this.textPromotion;
+    this.textPromotion = promotion;
+
+    const edited: (typeof REQUIRED_TEXT)[number][] = [];
+    for (const name of REQUIRED_TEXT) {
+      const control = this.form.controls[name];
+      const text = control.value.trim();
+      if (!text || text === previous?.[name].trim()) {
+        control.setValue(promotion[name]);
+      } else if (previous && previous.pkid !== promotion.pkid && text !== promotion[name].trim()) {
+        edited.push(name);
+      }
     }
-    if (!description.value.trim()) {
-      description.setValue(promotion.description);
+
+    if (edited.length > 0) {
+      this.askOverwrite(promotion, edited);
     }
   }
 
@@ -99,7 +122,7 @@ export class FeaturedPromoItemForm implements OnInit {
   }
 
   save(): void {
-    if (this.saving()) {
+    if (this.saving() || this.askingOverwrite) {
       return;
     }
 
@@ -147,12 +170,36 @@ export class FeaturedPromoItemForm implements OnInit {
       error: (err: HttpErrorResponse) => {
         this.saving.set(false);
         this.messages.add({ severity: 'error', summary: '儲存失敗', detail: this.errorDetail(err) });
+        if (err.status === 409 || err.status === 404) {
+          this.outdated.emit();
+        }
       },
     });
   }
 
   cancel(): void {
     this.cancelled.emit();
+  }
+
+  private askOverwrite(promotion: Promotion2Lookup, names: (typeof REQUIRED_TEXT)[number][]): void {
+    const labels = { topic: '主題', description: '說明' };
+    this.askingOverwrite = true;
+    this.confirmation.confirm({
+      header: '更換活動代碼',
+      icon: 'pi pi-question-circle',
+      message: `目前的${names.map((name) => labels[name]).join('與')}是自訂內容，要改用新活動的內容嗎？`,
+      acceptLabel: '覆蓋',
+      rejectLabel: '保留',
+      rejectButtonProps: { severity: 'secondary', outlined: true },
+      accept: () => {
+        this.askingOverwrite = false;
+        for (const name of names) {
+          this.form.controls[name].setValue(promotion[name]);
+        }
+      },
+      // Also called when the dialog is dismissed.
+      reject: () => (this.askingOverwrite = false),
+    });
   }
 
   private errorDetail(err: HttpErrorResponse): string {

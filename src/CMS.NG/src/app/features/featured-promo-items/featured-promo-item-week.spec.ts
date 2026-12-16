@@ -1,4 +1,4 @@
-import { addDays, dayLabel, mondayOf, shortDate, weekDays } from './featured-promo-item-week';
+import { addDays, dayLabel, mondayOf, shortDate, weekDays, weekLabel } from './featured-promo-item-week';
 
 describe('featured-promo-item-week', () => {
   it('mondayOf() returns the Monday of a Monday-Sunday week', () => {
@@ -22,6 +22,12 @@ describe('featured-promo-item-week', () => {
 
   it('addDays() moves by whole days', () => {
     expect(addDays(new Date(2026, 2, 16), -7)).toEqual(new Date(2026, 2, 9));
+  });
+
+  it('weekLabel() shows the year, on both ends when the week crosses into the next year', () => {
+    expect(weekLabel(new Date(2026, 2, 16))).toBe('2026/3/16 -- 3/22');
+    expect(weekLabel(new Date(2027, 2, 15))).toBe('2027/3/15 -- 3/21');
+    expect(weekLabel(new Date(2026, 11, 28))).toBe('2026/12/28 -- 2027/1/3');
   });
 
   it('formats the short date and the day label', () => {

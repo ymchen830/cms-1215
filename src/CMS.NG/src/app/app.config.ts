@@ -7,6 +7,7 @@ import { MessageService } from 'primeng/api';
 import { providePrimeNG } from 'primeng/config';
 
 import { routes } from './app.routes';
+import { PRIMENG_ZH_TW } from './primeng-zh-tw';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -16,6 +17,7 @@ export const appConfig: ApplicationConfig = {
     provideHttpClient(),
     provideAnimationsAsync(),
     providePrimeNG({
+      translation: PRIMENG_ZH_TW,
       theme: {
         preset: Aura,
         options: { darkModeSelector: false },

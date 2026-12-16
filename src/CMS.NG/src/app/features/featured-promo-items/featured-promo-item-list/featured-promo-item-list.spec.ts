@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { Confirmation, ConfirmationService, MessageService } from 'primeng/api';
+import { DatePicker } from 'primeng/datepicker';
 import { Subject, of, throwError } from 'rxjs';
 import { formatDate } from '../../courses/course-date';
 import { FeaturedPromoItemForm } from '../featured-promo-item-form/featured-promo-item-form';
@@ -203,7 +205,7 @@ describe('FeaturedPromoItemList', () => {
     it('shows the week range and one section per day, Monday to Sunday', () => {
       create();
 
-      expect(text(el().querySelector('.week-label'))).toBe('3/16 -- 3/22');
+      expect(text(el().querySelector('.week-label'))).toBe('2026/3/16 -- 3/22');
       expect(dayHeaders()).toEqual([
         '3/16 (一)',
         '3/17 (二)',
@@ -228,7 +230,7 @@ describe('FeaturedPromoItemList', () => {
       click(el().querySelector('.next-week-btn button'));
 
       expect(service.query).toHaveBeenCalledOnceWith({ trainingCenterPkid: 2, weekOf: '2026-03-23' });
-      expect(text(el().querySelector('.week-label'))).toBe('3/23 -- 3/29');
+      expect(text(el().querySelector('.week-label'))).toBe('2026/3/23 -- 3/29');
       expect(dayHeaders()[0]).toBe('3/23 (一)');
       expect(savedFilters()).toEqual({ trainingCenterPkid: 2, weekOf: '2026-03-23' });
     });
@@ -240,7 +242,7 @@ describe('FeaturedPromoItemList', () => {
       click(el().querySelector('.prev-week-btn button'));
 
       expect(service.query).toHaveBeenCalledOnceWith({ trainingCenterPkid: 2, weekOf: '2026-03-09' });
-      expect(text(el().querySelector('.week-label'))).toBe('3/9 -- 3/15');
+      expect(text(el().querySelector('.week-label'))).toBe('2026/3/9 -- 3/15');
     });
 
     it('this-week returns to the current week', () => {
@@ -253,6 +255,29 @@ describe('FeaturedPromoItemList', () => {
         trainingCenterPkid: 2,
         weekOf: formatDate(mondayOf(new Date())),
       });
+    });
+
+    it('picking any day in the calendar jumps to its Monday-Sunday week', async () => {
+      create();
+      service.query.calls.reset();
+      const picker = fixture.debugElement.query(By.directive(DatePicker)).componentInstance as DatePicker;
+
+      picker.onSelect.emit(new Date(2027, 5, 13)); // Sunday
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(service.query).toHaveBeenCalledOnceWith({ trainingCenterPkid: 2, weekOf: '2027-06-07' });
+      expect(text(el().querySelector('.week-label'))).toBe('2027/6/7 -- 6/13');
+      expect(savedFilters()).toEqual({ trainingCenterPkid: 2, weekOf: '2027-06-07' });
+      expect(el().querySelector<HTMLInputElement>('#goToDate')!.value).toBe('2027/06/07');
+    });
+
+    it('the calendar follows the previous / next week buttons', async () => {
+      create();
+      click(el().querySelector('.next-week-btn button'));
+      await fixture.whenStable();
+
+      expect(el().querySelector<HTMLInputElement>('#goToDate')!.value).toBe('2026/03/23');
     });
 
     it('only places items of the shown week', () => {
@@ -281,6 +306,14 @@ describe('FeaturedPromoItemList', () => {
         ['3', '', '', ''],
       ]);
       expect(cells(rows(6)[2])).toEqual(['3', '20251204_SkillTrainAI', '成為能AI協作的程式設計師', '轉職就業養成班']);
+    });
+
+    it('shows the full text of truncated cells as a tooltip', () => {
+      const titles = (row: HTMLElement) =>
+        Array.from(row.querySelectorAll('.cell')).map((cell) => cell.getAttribute('title'));
+
+      expect(titles(rows(0)[0])).toEqual(['20251204_SkillTrainAI', '成為能AI協作的程式設計師', '轉職就業養成班']);
+      expect(titles(rows(0)[2])).toEqual([null, null, null]);
     });
 
     it('offers move, edit, copy and delete on a filled slot', () => {
@@ -464,6 +497,23 @@ describe('FeaturedPromoItemList', () => {
       expect(service.update).toHaveBeenCalledOnceWith(jasmine.objectContaining({ pkid: 1, topic: '新主題', slot: 1 }));
       expect(form()).toBeUndefined();
       expect(service.query).toHaveBeenCalledOnceWith({ trainingCenterPkid: 2, weekOf: '2026-03-16' });
+    });
+
+    it('a slot conflict reloads the week, keeps the form, and Cancel shows the other record', () => {
+      service.create.and.returnValue(throwError(() => ({ status: 409 })));
+      click(button(rows(0)[0], 'copy-btn'));
+      click(button(rows(0)[2], 'paste-btn'));
+      service.query.calls.reset();
+      service.query.and.returnValue(of([...items, build(8, '2026-03-16', 3, google)]));
+
+      form()!.save();
+      fixture.detectChanges();
+
+      expect(service.query).toHaveBeenCalledOnceWith({ trainingCenterPkid: 2, weekOf: '2026-03-16' });
+      expect(form()!.form.controls.topic.value).toBe('成為能AI協作的程式設計師');
+
+      click(el().querySelector('app-featured-promo-item-form .cancel-btn button'));
+      expect(cells(rows(0)[2])).toEqual(['3', '251211_GoogleAI', 'Google AI工具一次掌握', '不需技術基礎']);
     });
 
     it('changing the tab or the week closes the form', () => {

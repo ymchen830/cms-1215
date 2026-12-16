@@ -37,6 +37,19 @@
         (onClick)="nextWeek()"
       />
       <p-button class="this-week-btn" label="本週" size="small" severity="secondary" [outlined]="true" (onClick)="thisWeek()" />
+      <label class="go-to-label" for="goToDate">跳至日期</label>
+      <p-datepicker
+        class="go-to-date"
+        inputId="goToDate"
+        dateFormat="yy/mm/dd"
+        appendTo="body"
+        [ngModel]="weekStart()"
+        [readonlyInput]="true"
+        [showIcon]="true"
+        [firstDayOfWeek]="1"
+        [selectOtherMonths]="true"
+        (onSelect)="goToDate($event)"
+      />
       @if (loading()) {
         <i class="pi pi-spin pi-spinner loading-icon" aria-label="載入中"></i>
       }
@@ -61,6 +74,7 @@
                   [seed]="editing()!.seed"
                   (saved)="onSaved()"
                   (cancelled)="cancelEdit()"
+                  (outdated)="load()"
                 />
               </div>
             } @else {
@@ -110,9 +124,9 @@
                     />
                   }
                 </span>
-                <span class="cell promo-code">{{ row.item?.promotion?.promoCode }}</span>
-                <span class="cell topic">{{ row.item?.topic }}</span>
-                <span class="cell description">{{ row.item?.description }}</span>
+                <span class="cell promo-code" [attr.title]="row.item?.promotion?.promoCode">{{ row.item?.promotion?.promoCode }}</span>
+                <span class="cell topic" [attr.title]="row.item?.topic">{{ row.item?.topic }}</span>
+                <span class="cell description" [attr.title]="row.item?.description">{{ row.item?.description }}</span>
               </div>
             }
           }
