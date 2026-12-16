@@ -5,6 +5,7 @@ using CMS.API.Models;
 using CMS.API.Repositories;
 using CMS.API.Tests.Fakes;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Data.SqlClient;
 
 namespace CMS.API.Tests;
 
@@ -39,7 +40,7 @@ public class AppRoleMenuItemRepositoryAuditTests
     [Fact]
     public async Task Replace_WritesOneUpdateRowForTheRole()
     {
-        Assert.True(await _repository.ReplaceAsync("User", [7, 5, 8]));
+        Assert.Equal(MenuWriteResult.Done, await _repository.ReplaceAsync("User", [7, 5, 8]));
 
         Assert.Equal(["Editor:5", "User:5", "User:7", "User:8"], _db.Grants);
         var row = Assert.Single(_db.Audit);
@@ -53,7 +54,7 @@ public class AppRoleMenuItemRepositoryAuditTests
     [Fact]
     public async Task Replace_ByNothing_ClearsTheRole_AndWritesOneRow()
     {
-        Assert.True(await _repository.ReplaceAsync("User", []));
+        Assert.Equal(MenuWriteResult.Done, await _repository.ReplaceAsync("User", []));
 
         Assert.Equal(["Editor:5"], _db.Grants);
         Assert.Single(_db.Audit);
@@ -65,7 +66,7 @@ public class AppRoleMenuItemRepositoryAuditTests
     [InlineData(5, 1, 5, 1)]
     public async Task Replace_BySameItems_WritesNoAuditRow(params int[] sameItems)
     {
-        Assert.True(await _repository.ReplaceAsync("User", sameItems));
+        Assert.Equal(MenuWriteResult.Done, await _repository.ReplaceAsync("User", sameItems));
 
         Assert.Equal(["Editor:5", "User:1", "User:5"], _db.Grants);
         Assert.Empty(_db.Audit);
@@ -74,16 +75,16 @@ public class AppRoleMenuItemRepositoryAuditTests
     [Fact]
     public async Task Replace_RoleIdInAnotherCase_StoresTheRolesOwnId()
     {
-        Assert.True(await _repository.ReplaceAsync("uSER", [7, 7]));
+        Assert.Equal(MenuWriteResult.Done, await _repository.ReplaceAsync("uSER", [7, 7]));
 
         Assert.Equal(["Editor:5", "User:7"], _db.Grants);
         Assert.Equal("2", Assert.Single(_db.Audit).PrimaryKeyValues);
     }
 
     [Fact]
-    public async Task Replace_UnknownRole_ReturnsFalse_AndWritesNothing()
+    public async Task Replace_UnknownRole_ReturnsNotFound_AndWritesNothing()
     {
-        Assert.False(await _repository.ReplaceAsync("Nobody", [1]));
+        Assert.Equal(MenuWriteResult.NotFound, await _repository.ReplaceAsync("Nobody", [1]));
 
         Assert.Equal(["Editor:5", "User:1", "User:5"], _db.Grants);
         Assert.Empty(_db.Audit);
@@ -94,7 +95,7 @@ public class AppRoleMenuItemRepositoryAuditTests
     [InlineData("INSERT INTO dbo.RowAudit")]
     public async Task FailedReplace_RollsBackTheItemsAndTheAuditRow(string failingSql)
     {
-        _db.FailWhen = sql => sql.Contains(failingSql);
+        _db.Before(failingSql, () => throw new InvalidOperationException("Simulated failure"));
 
         await Assert.ThrowsAnyAsync<Exception>(() => _repository.ReplaceAsync("User", [7]));
 
@@ -102,86 +103,75 @@ public class AppRoleMenuItemRepositoryAuditTests
         Assert.Empty(_db.Audit);
     }
 
-    /// <summary>The three tables in memory; work done in a transaction is kept only when it commits.</summary>
-    private sealed class InMemoryAuthorizationDatabase : IDbConnectionFactory
+    // ---------- Refused by the database ----------
+
+    [Fact]
+    public async Task Replace_ItemDeletedMeanwhile_ReturnsConflict_AndLeavesNoTrace()
+    {
+        _db.Before("INSERT INTO dbo.AppRoleMenuItem", () => _db.DeleteItemElsewhere(7));
+
+        Assert.Equal(MenuWriteResult.Conflict, await _repository.ReplaceAsync("User", [5, 7]));
+
+        Assert.Equal(["Editor:5", "User:1", "User:5"], _db.Grants);
+        Assert.Empty(_db.Audit);
+    }
+
+    [Fact]
+    public async Task Replace_OtherDatabaseError_IsNotReportedAsAConflict()
+    {
+        const int deadlockVictim = 1205;
+        _db.Before("INSERT INTO dbo.AppRoleMenuItem", () => throw SqlExceptions.Create(deadlockVictim));
+
+        await Assert.ThrowsAsync<SqlException>(() => _repository.ReplaceAsync("User", [7]));
+    }
+
+    /// <summary>dbo.AppRoleMenuItem, with the roles of dbo.AppRole and the pkids of dbo.MenuItem, in memory.</summary>
+    private sealed class InMemoryAuthorizationDatabase() : InMemoryAuditedDatabase<(string RoleId, int Item)>(
+        [("User", 5), ("Editor", 5), ("User", 1)], grant => grant)
     {
         private static readonly (int Pkid, string RoleId)[] Roles = [(1, "Admin"), (2, "User"), (3, "Editor")];
-
-        private List<(string RoleId, int Item)> _committedGrants = [("User", 5), ("Editor", 5), ("User", 1)];
-        private List<RowAudit> _committedAudit = [];
-        private List<(string RoleId, int Item)> _grants;
-        private List<RowAudit> _audit = [];
-
-        public InMemoryAuthorizationDatabase() => _grants = [.. _committedGrants];
+        private readonly HashSet<int> _items = [1, 5, 7, 8];
 
         /// <summary>Committed rows only, as "RoleId:MenuItemPkid", sorted.</summary>
         public List<string> Grants =>
-            _committedGrants.OrderBy(g => g.RoleId, StringComparer.Ordinal).ThenBy(g => g.Item).Select(g => $"{g.RoleId}:{g.Item}").ToList();
+            CommittedRows.OrderBy(g => g.RoleId, StringComparer.Ordinal).ThenBy(g => g.Item).Select(g => $"{g.RoleId}:{g.Item}").ToList();
 
-        public IReadOnlyList<RowAudit> Audit => _committedAudit;
-
-        /// <summary>Makes matching commands throw, like a constraint violation or lost connection.</summary>
-        public Func<string, bool>? FailWhen { get; set; }
-
-        public IDbConnection CreateConnection()
+        /// <summary>Deleting an item also deletes its grants (ON DELETE CASCADE).</summary>
+        public void DeleteItemElsewhere(int pkid)
         {
-            var connection = new ScriptedDbConnection(Handle);
-            connection.Committed += () =>
-            {
-                _committedGrants = [.. _grants];
-                _committedAudit = [.. _audit];
-            };
-            connection.RolledBack += () =>
-            {
-                _grants = [.. _committedGrants];
-                _audit = [.. _committedAudit];
-            };
-            return connection;
+            _items.Remove(pkid);
+            DeleteElsewhere(g => g.Item == pkid);
         }
 
-        private object? Handle(ScriptedDbCommand cmd)
+        protected override object? Execute(ScriptedDbCommand cmd)
         {
             var sql = cmd.CommandText;
-            if (FailWhen?.Invoke(sql) == true)
-            {
-                throw new InvalidOperationException("Simulated database failure: " + sql);
-            }
-
-            if (sql.Contains("INSERT INTO dbo.RowAudit"))
-            {
-                _audit.Add(new RowAudit
-                {
-                    TableName = (string)cmd.Param("TableName")!,
-                    UserName = (string)cmd.Param("UserName")!,
-                    PrimaryKeyValues = (string)cmd.Param("PrimaryKeyValues")!,
-                    ActionType = (string)cmd.Param("ActionType")!,
-                    ActionDesc = (string?)cmd.Param("ActionDesc"),
-                    DateTime = (DateTime)cmd.Param("DateTime")!,
-                });
-                return 1;
-            }
-
             if (sql.Contains("INSERT INTO dbo.AppRoleMenuItem"))
             {
                 var row = ((string)cmd.Param("RoleId")!, (int)cmd.Param("MenuItemPkid")!);
-                if (_grants.Any(g => SameKey(g.RoleId, row.Item1) && g.Item == row.Item2))
+                if (Rows.Any(g => SameKey(g.RoleId, row.Item1) && g.Item == row.Item2))
                 {
                     throw new InvalidOperationException("Violation of PRIMARY KEY constraint 'PK_AppRoleMenuItem'.");
                 }
 
-                _grants.Add(row);
+                if (!_items.Contains(row.Item2))
+                {
+                    throw SqlExceptions.Create(SqlExceptions.ConstraintViolation); // FK_AppRoleMenuItem_MenuItem
+                }
+
+                Rows.Add(row);
                 return 1;
             }
 
             if (sql.Contains("DELETE FROM dbo.AppRoleMenuItem"))
             {
-                return _grants.RemoveAll(g => SameKey(g.RoleId, (string)cmd.Param("RoleId")!));
+                return Rows.RemoveAll(g => SameKey(g.RoleId, (string)cmd.Param("RoleId")!));
             }
 
             if (sql.Contains("FROM dbo.AppRoleMenuItem"))
             {
                 // Newest first unless the query asks for an order, so a query that forgets to is noticed.
-                var rows = _grants.Where(g => SameKey(g.RoleId, (string)cmd.Param("RoleId")!));
+                var rows = Rows.Where(g => SameKey(g.RoleId, (string)cmd.Param("RoleId")!));
                 rows = sql.Contains("ORDER BY a.MenuItemPkid") ? rows.OrderBy(g => g.Item) : rows.Reverse();
                 var table = new DataTable();
                 table.Columns.Add("RoleId", typeof(string));

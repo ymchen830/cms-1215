@@ -7,7 +7,6 @@ import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { SelectModule } from 'primeng/select';
-import { TagModule } from 'primeng/tag';
 import { Subscription, forkJoin } from 'rxjs';
 import { isServerError } from '../../core/http/server-error';
 import { MenuGroup } from '../../core/menu/menu-group.model';
@@ -15,7 +14,9 @@ import { MenuGroupService } from '../../core/menu/menu-group.service';
 import { MenuItem } from '../../core/menu/menu-item.model';
 import { MenuItemService } from '../../core/menu/menu-item.service';
 import { menuLabel } from '../../core/menu/menu-label';
-import { menuPages } from '../../core/menu/menu-pages';
+import { menuPagesByRoute } from '../../core/menu/menu-pages';
+import { MenuTags } from '../../core/menu/menu-tags';
+import { menuTree } from '../../core/menu/menu-tree';
 import { MenuService } from '../../core/menu/menu.service';
 import { RowAuditBadgeComponent } from '../../core/row-audit/row-audit-badge';
 import { AppRoleService } from '../app-roles/app-role.service';
@@ -28,7 +29,7 @@ import { MenuAuthorizationService } from './menu-authorization.service';
  */
 @Component({
   selector: 'app-menu-authorization',
-  imports: [FormsModule, ButtonModule, CheckboxModule, ConfirmDialogModule, SelectModule, TagModule, RowAuditBadgeComponent],
+  imports: [FormsModule, ButtonModule, CheckboxModule, ConfirmDialogModule, SelectModule, MenuTags, RowAuditBadgeComponent],
   providers: [ConfirmationService],
   templateUrl: './menu-authorization.html',
   styleUrl: './menu-authorization.scss',
@@ -42,11 +43,7 @@ export class MenuAuthorizationPage implements OnInit {
   private readonly confirmation = inject(ConfirmationService);
   private readonly messages = inject(MessageService);
 
-  private readonly adminOnlyRoutes = new Set(
-    menuPages(inject(Router).config)
-      .filter((page) => page.adminOnly)
-      .map((page) => page.route),
-  );
+  private readonly pages = menuPagesByRoute(inject(Router).config);
   private readonly auditBadge = viewChild(RowAuditBadgeComponent);
   private roleRequest?: Subscription;
   /** The role on the page (or being loaded), while the dropdown may already show another one. */
@@ -78,20 +75,17 @@ export class MenuAuthorizationPage implements OnInit {
   readonly tree = computed(() => {
     const seesAllItems = this.authorization()?.seesAllItems ?? false;
     const checked = this.checked();
-    return this.groups()
-      .map((group) => {
-        const items = this.items()
-          .filter((item) => item.menuGroupPkid === group.pkid)
-          .map((item) => ({
-            ...item,
-            checked: seesAllItems || checked.has(item.pkid),
-            unauthorized: item.authorizedRoleCount === 0,
-            adminOnly: !seesAllItems && this.adminOnlyRoutes.has(item.route),
-          }));
+    return menuTree(this.groups(), this.items())
+      .filter((node) => node.items.length > 0)
+      .map((node) => {
+        const items = node.items.map((item) => ({
+          ...item,
+          checked: seesAllItems || checked.has(item.pkid),
+          adminOnly: !seesAllItems && !!this.pages.get(item.route)?.adminOnly,
+        }));
         const count = items.filter((item) => item.checked).length;
-        return { ...group, items, checked: count === items.length, partlyChecked: count > 0 && count < items.length };
-      })
-      .filter((group) => group.items.length > 0);
+        return { ...node.group, items, checked: count === items.length, partlyChecked: count > 0 && count < items.length };
+      });
   });
 
   ngOnInit(): void {

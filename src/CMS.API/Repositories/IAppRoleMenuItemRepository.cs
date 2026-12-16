@@ -12,7 +12,7 @@ public interface IAppRoleMenuItemRepository
 
     /// <summary>
     /// Replaces the role's items; repeated ones count once. A change is recorded in the history of the AppRole row.
-    /// False when there is no such role.
+    /// NotFound when there is no such role, Conflict when one of the items no longer exists; then nothing changes.
     /// </summary>
-    Task<bool> ReplaceAsync(string roleId, IReadOnlyCollection<int> menuItemPkids);
+    Task<MenuWriteResult> ReplaceAsync(string roleId, IReadOnlyCollection<int> menuItemPkids);
 }

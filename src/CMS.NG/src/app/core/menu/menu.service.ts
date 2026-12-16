@@ -4,7 +4,7 @@ import { Router } from '@angular/router';
 import { environment } from '@env/environment';
 import { AuthService } from '../auth/auth.service';
 import { MyMenuGroup } from './menu.model';
-import { menuPages } from './menu-pages';
+import { menuPagesByRoute } from './menu-pages';
 
 /**
  * The signed-in user's sidebar menu. Loads on sign-in and page refresh, empties on sign-out.
@@ -27,9 +27,9 @@ export class MenuService {
   readonly loading = this.isLoading.asReadonly();
   readonly failed = this.loadFailed.asReadonly();
   readonly groups = computed(() => {
-    const routes = new Set(menuPages(this.router.config).map((page) => page.route));
+    const pages = menuPagesByRoute(this.router.config);
     return this.loaded()
-      .map((group) => ({ ...group, items: group.items.filter((item) => routes.has(item.route)) }))
+      .map((group) => ({ ...group, items: group.items.filter((item) => pages.has(item.route)) }))
       .filter((group) => group.items.length > 0);
   });
 

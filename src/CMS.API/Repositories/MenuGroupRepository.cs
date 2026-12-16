@@ -10,9 +10,6 @@ public class MenuGroupRepository(IDbConnectionFactory connectionFactory, IRowAud
 {
     private const string TableName = "MenuGroup";
 
-    /// <summary>SQL Server error: the statement conflicted with a foreign key.</summary>
-    private const int ForeignKeyViolation = 547;
-
     private const string SelectSql = """
         SELECT g.pkid AS Pkid,
                g.LabelEn,
@@ -106,7 +103,7 @@ public class MenuGroupRepository(IDbConnectionFactory connectionFactory, IRowAud
                 return MenuWriteResult.NotFound;
             }
         }
-        catch (SqlException ex) when (ex.Number == ForeignKeyViolation)
+        catch (SqlException ex) when (ex.Number == SqlErrors.ForeignKeyViolation)
         {
             return MenuWriteResult.Conflict; // FK_MenuItem_MenuGroup: the group has items
         }

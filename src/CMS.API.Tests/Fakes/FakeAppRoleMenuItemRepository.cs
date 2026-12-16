@@ -20,17 +20,23 @@ public class FakeAppRoleMenuItemRepository(FakeMenuStore store, IAppRoleReposito
         };
     }
 
-    public async Task<bool> ReplaceAsync(string roleId, IReadOnlyCollection<int> menuItemPkids)
+    public async Task<MenuWriteResult> ReplaceAsync(string roleId, IReadOnlyCollection<int> menuItemPkids)
     {
+        store.RunBeforeWrite();
         var role = await roles.GetByIdAsync(roleId);
         if (role is null)
         {
-            return false;
+            return MenuWriteResult.NotFound;
+        }
+
+        if (menuItemPkids.Any(pkid => store.Items.All(i => i.Pkid != pkid)))
+        {
+            return MenuWriteResult.Conflict; // FK_AppRoleMenuItem_MenuItem
         }
 
         store.Grants.RemoveAll(a => IsFor(a, role.RoleId));
         store.Grants.AddRange(menuItemPkids.Distinct().Select(pkid => new AppRoleMenuItem { RoleId = role.RoleId, MenuItemPkid = pkid }));
-        return true;
+        return MenuWriteResult.Done;
     }
 
     private static bool IsFor(AppRoleMenuItem grant, string roleId) =>

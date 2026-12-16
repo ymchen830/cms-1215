@@ -153,86 +153,35 @@ public class MenuGroupRepositoryAuditTests
         Assert.Equal(MenuWriteResult.NotFound, await _repository.UpdateAsync(HomeRequest(isActive: false)));
     }
 
-    /// <summary>The menu tables and dbo.RowAudit in memory; work done in a transaction is kept only when it commits.</summary>
-    private sealed class InMemoryMenuDatabase : IDbConnectionFactory
-    {
-        private List<MenuGroup> _committedGroups =
+    /// <summary>dbo.MenuGroup, with the routes of dbo.MenuItem, in memory.</summary>
+    private sealed class InMemoryMenuDatabase() : InMemoryAuditedDatabase<MenuGroup>(
         [
             new() { Pkid = 1, LabelEn = "Home", LabelZh = "首頁", Icon = "pi pi-home", SortOrder = 1, IsActive = true },
             new() { Pkid = 2, LabelEn = "Course", LabelZh = "課程管理", Icon = "pi pi-book", SortOrder = 5, IsActive = true },
-        ];
-        private List<RowAudit> _committedAudit = [];
-        private List<MenuGroup> _groups;
-        private List<RowAudit> _audit = [];
-        private (string Sql, Action Action)? _before;
-
-        public InMemoryMenuDatabase() => _groups = _committedGroups.Select(Clone).ToList();
-
+        ],
+        Clone)
+    {
         /// <summary>Committed rows only.</summary>
-        public IReadOnlyList<MenuGroup> Groups => _committedGroups;
-        public IReadOnlyList<RowAudit> Audit => _committedAudit;
+        public IReadOnlyList<MenuGroup> Groups => CommittedRows;
 
         /// <summary>Routes of each group's items (dbo.MenuItem), by group pkid.</summary>
         public Dictionary<int, string[]> ItemRoutes { get; } = new() { [1] = [], [2] = ["/courses"] };
 
-        /// <summary>Runs an action once, just before the first command containing this SQL: a concurrent change or a failure.</summary>
-        public void Before(string sql, Action action) => _before = (sql, action);
+        public void DeleteGroupElsewhere(int pkid) => DeleteElsewhere(g => g.Pkid == pkid);
 
-        public void DeleteGroupElsewhere(int pkid)
-        {
-            _groups.RemoveAll(g => g.Pkid == pkid);
-            _committedGroups.RemoveAll(g => g.Pkid == pkid);
-        }
-
-        public IDbConnection CreateConnection()
-        {
-            var connection = new ScriptedDbConnection(Handle);
-            connection.Committed += () =>
-            {
-                _committedGroups = _groups.Select(Clone).ToList();
-                _committedAudit = [.. _audit];
-            };
-            connection.RolledBack += () =>
-            {
-                _groups = _committedGroups.Select(Clone).ToList();
-                _audit = [.. _committedAudit];
-            };
-            return connection;
-        }
-
-        private object? Handle(ScriptedDbCommand cmd)
+        protected override object? Execute(ScriptedDbCommand cmd)
         {
             var sql = cmd.CommandText;
-            if (_before is { } before && sql.Contains(before.Sql))
-            {
-                _before = null;
-                before.Action();
-            }
-
-            if (sql.Contains("INSERT INTO dbo.RowAudit"))
-            {
-                _audit.Add(new RowAudit
-                {
-                    TableName = (string)cmd.Param("TableName")!,
-                    UserName = (string)cmd.Param("UserName")!,
-                    PrimaryKeyValues = (string)cmd.Param("PrimaryKeyValues")!,
-                    ActionType = (string)cmd.Param("ActionType")!,
-                    ActionDesc = (string?)cmd.Param("ActionDesc"),
-                    DateTime = (DateTime)cmd.Param("DateTime")!,
-                });
-                return 1;
-            }
-
             if (sql.Contains("INSERT INTO dbo.MenuGroup"))
             {
                 Assert.Contains("ISNULL(MAX(g.SortOrder), 0) + 1", sql);
-                var group = Apply(new MenuGroup { Pkid = 100, SortOrder = _groups.Max(g => g.SortOrder) + 1 }, cmd);
-                _groups.Add(group);
+                var group = Apply(new MenuGroup { Pkid = 100, SortOrder = Rows.Max(g => g.SortOrder) + 1 }, cmd);
+                Rows.Add(group);
                 return group.Pkid;
             }
 
             var pkid = Convert.ToInt32(cmd.Param("Pkid"));
-            var row = _groups.FirstOrDefault(g => g.Pkid == pkid);
+            var row = Rows.FirstOrDefault(g => g.Pkid == pkid);
 
             if (sql.Contains("UPDATE dbo.MenuGroup"))
             {
@@ -246,7 +195,7 @@ public class MenuGroupRepositoryAuditTests
             if (sql.Contains("DELETE FROM dbo.MenuGroup"))
             {
                 if (ItemRoutes[pkid].Length > 0) throw SqlExceptions.Create(SqlExceptions.ConstraintViolation); // FK_MenuItem_MenuGroup
-                return _groups.RemoveAll(g => g.Pkid == pkid);
+                return Rows.RemoveAll(g => g.Pkid == pkid);
             }
 
             if (sql.Contains("FROM dbo.MenuGroup g"))

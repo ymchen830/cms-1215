@@ -29,6 +29,11 @@ export function menuPages(routes: Routes, parentPath = '', parentAdminOnly = fal
   });
 }
 
+/** The same pages, to look up the one a menu item links to by its route. */
+export function menuPagesByRoute(routes: Routes): ReadonlyMap<string, MenuPage> {
+  return new Map(menuPages(routes).map((page) => [page.route, page]));
+}
+
 function isMenuPath(path: string): boolean {
   return path !== '' && !/[:*]/.test(path) && !path.endsWith('/new') && !NOT_IN_MENU.includes(path);
 }

@@ -2,7 +2,7 @@
 
 <div class="page-header">
   <div class="start">
-    <h1>選單授權<span class="subtitle">Menu Authorization</span></h1>
+    <h1>選單授權 Menu Authorization <span class="subtitle">各角色可看到的選單項目</span></h1>
     @if (authorization(); as record) {
       <app-row-audit-badge tableName="AppRole" [pkid]="record.pkid" />
     }
@@ -11,7 +11,7 @@
     @if (authorization()?.seesAllItems === false) {
       <p-button
         class="save-btn"
-        icon="pi pi-save"
+        icon="pi pi-check"
         label="儲存"
         [disabled]="!dirty()"
         [loading]="saving()"
@@ -65,9 +65,7 @@
               (onChange)="toggleGroup(group)"
             />
             <label [for]="'menu-group-' + group.pkid"><i [class]="group.icon" aria-hidden="true"></i> {{ menuLabel(group) }}</label>
-            @if (!group.isActive) {
-              <p-tag class="note" value="已停用" severity="secondary" />
-            }
+            <app-menu-tags [entry]="group" />
           </div>
           <ul [attr.aria-label]="menuLabel(group)">
             @for (item of group.items; track item.pkid) {
@@ -80,14 +78,9 @@
                   (onChange)="toggleItem(item.pkid)"
                 />
                 <label [for]="'menu-item-' + item.pkid"><i [class]="item.icon" aria-hidden="true"></i> {{ menuLabel(item) }}</label>
-                @if (!item.isActive) {
-                  <p-tag class="note" value="已停用" severity="secondary" />
-                }
-                @if (item.unauthorized) {
-                  <p-tag class="note" value="尚未授權" severity="warn" />
-                }
+                <app-menu-tags [entry]="item" />
                 @if (item.adminOnly) {
-                  <span class="note admin-only"><i class="pi pi-lock" aria-hidden="true"></i> 此頁僅限 Admin 使用</span>
+                  <span class="admin-only"><i class="pi pi-lock" aria-hidden="true"></i> 此頁僅限 Admin 使用</span>
                 }
               </li>
             }

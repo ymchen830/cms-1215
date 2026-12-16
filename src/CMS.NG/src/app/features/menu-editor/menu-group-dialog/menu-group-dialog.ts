@@ -8,6 +8,7 @@ import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { isServerError } from '../../../core/http/server-error';
 import { MenuGroup, MenuGroupRequest } from '../../../core/menu/menu-group.model';
 import { MenuGroupService } from '../../../core/menu/menu-group.service';
+import { MenuService } from '../../../core/menu/menu.service';
 import { RowAuditBadgeComponent } from '../../../core/row-audit/row-audit-badge';
 import { IconPicker } from '../icon-picker/icon-picker';
 import { GROUP_NOT_FOUND, PROTECTED } from '../menu-editor.messages';
@@ -34,6 +35,7 @@ const notBlank = (control: AbstractControl<string>): ValidationErrors | null =>
 export class MenuGroupDialog implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly service = inject(MenuGroupService);
+  private readonly sidebar = inject(MenuService);
 
   /** The group to edit; null adds one. */
   readonly group = input.required<MenuGroup | null>();
@@ -94,6 +96,8 @@ export class MenuGroupDialog implements OnInit {
     call.subscribe({
       next: (group) => {
         this.saving.set(false);
+        // Here, not in the parent: when the user has left the page meanwhile, (saved) no longer reaches it.
+        this.sidebar.reload();
         this.saved.emit(group);
       },
       error: (err: HttpErrorResponse) => {

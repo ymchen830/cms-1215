@@ -4,6 +4,9 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using CMS.API.Models;
+using CMS.API.Repositories;
+using CMS.API.Tests.Fakes;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace CMS.API.Tests;
 
@@ -170,6 +173,31 @@ public sealed class MenuAuthorizationsEndpointTests : IDisposable
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal([5, 7], await GetItemsAsync("Editor"));
+    }
+
+    [Fact]
+    public async Task Put_ItemDeletedAfterTheCheck_Returns400LikeAnUnknownItem_AndChangesNothing()
+    {
+        var store = _factory.Services.GetRequiredService<FakeMenuStore>();
+        store.BeforeWrite = () => store.Items.RemoveAll(i => i.Pkid == 1);
+
+        var response = await PutAsync("Editor", 1, 5);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var errors = (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errors");
+        Assert.Equal("Unknown menu item(s): 1", errors.GetProperty("MenuItemPkids")[0].GetString());
+        Assert.Equal([5, 7], await GetItemsAsync("Editor"));
+    }
+
+    [Fact]
+    public async Task Put_RoleDeletedAfterTheCheck_Returns404()
+    {
+        var roles = _factory.Services.GetRequiredService<IAppRoleRepository>();
+        _factory.Services.GetRequiredService<FakeMenuStore>().BeforeWrite = () => roles.DeleteAsync("Editor").GetAwaiter().GetResult();
+
+        var response = await PutAsync("Editor", 1);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
 
     [Theory]

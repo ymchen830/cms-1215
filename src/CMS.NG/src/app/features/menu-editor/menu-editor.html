@@ -22,9 +22,7 @@
           <div class="menu-row group-row">
             <i [class]="node.group.icon" aria-hidden="true"></i>
             <span class="menu-label">{{ menuLabel(node.group) }}</span>
-            @if (!node.group.isActive) {
-              <p-tag severity="secondary" value="已停用" />
-            }
+            <app-menu-tags [entry]="node.group" />
             <span class="row-actions">
               <p-button
                 class="edit-btn"
@@ -53,12 +51,7 @@
                   <i [class]="item.icon" aria-hidden="true"></i>
                   <span class="menu-label">{{ menuLabel(item) }}</span>
                   <code class="menu-route">{{ item.route }}</code>
-                  @if (!item.isActive) {
-                    <p-tag severity="secondary" value="已停用" />
-                  }
-                  @if (item.authorizedRoleCount === 0) {
-                    <p-tag severity="warn" value="尚未授權" title="除了 Admin，沒有角色看得到此項目" />
-                  }
+                  <app-menu-tags [entry]="item" />
                   @if (!pageExists(item)) {
                     <p-tag severity="danger" value="頁面不存在" title="此路由沒有對應的頁面，不會顯示在側邊欄" />
                   }

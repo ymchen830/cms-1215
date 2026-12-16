@@ -1,6 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Component } from '@angular/core';
+import { Component, NgZone } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
@@ -107,7 +107,13 @@ describe('MenuEditor', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => sessionStorage.clear());
+  afterEach(async () => {
+    // An opened dialog moves to <body> in an animation callback; wait for it, or it stays there for the next specs.
+    await new Promise((resolve) => setTimeout(resolve));
+    fixture.destroy();
+    document.body.querySelectorAll('.p-select-overlay, .p-dialog-mask').forEach((overlay) => overlay.remove());
+    sessionStorage.clear();
+  });
 
   // ---------- Tree ----------
 
@@ -240,6 +246,47 @@ describe('MenuEditor', () => {
     expectReloaded();
     expect(dialog()).toBeNull();
     expect(messages.add).toHaveBeenCalledWith(jasmine.objectContaining({ severity: 'success' }));
+  });
+
+  it('shows a new group at once, last, even when the reload fails', async () => {
+    startLoaded();
+    addGroup();
+    type('中文標籤', '報表');
+    type('英文標籤', 'Report');
+    await pickIcon('chart-bar');
+    submit();
+    http.expectOne({ method: 'POST', url: GROUPS_URL }).flush(group(10, '報表', 'Report'));
+    fixture.detectChanges();
+    expect(tree().slice(-2)).toEqual(['封存 Archive [已停用]', '報表 Report']);
+
+    http.expectOne({ method: 'GET', url: GROUPS_URL }).error(new ProgressEvent('error'));
+    fixture.detectChanges();
+    expect(tree().at(-1)).toBe('報表 Report');
+  });
+
+  it('edits a group again from the values just saved, before the reload is done', () => {
+    startLoaded();
+    editGroup('課程管理 Course');
+    type('中文標籤', '課務');
+    submit();
+    http.expectOne({ method: 'PUT', url: GROUPS_URL }).flush(group(3, '課務', 'Course', { itemCount: 3 }));
+    fixture.detectChanges();
+
+    expect(tree().slice(0, 2)).toEqual(['課務 Course', '- 課程 Course /courses']);
+    editGroup('課務 Course');
+    expect(field('中文標籤').value).toBe('課務');
+  });
+
+  it('reloads the sidebar when the user has left the page before the save is answered', () => {
+    startLoaded();
+    editGroup('課程管理 Course');
+    submit();
+    const request = http.expectOne({ method: 'PUT', url: GROUPS_URL });
+
+    fixture.destroy();
+    TestBed.inject(NgZone).run(() => request.flush(GROUPS[0]));
+
+    http.expectOne(SIDEBAR_URL);
   });
 
   it('searches the icons by name and previews each one', async () => {
@@ -432,6 +479,18 @@ describe('MenuEditor', () => {
 
     expectReloaded();
     expect(messages.add).toHaveBeenCalledWith(jasmine.objectContaining({ severity: 'success' }));
+  });
+
+  it('reloads the sidebar when the user has left the page before the delete is answered', () => {
+    startLoaded();
+    click(row('封存 Archive'), '.delete-btn');
+    answerConfirm('accept');
+    const request = http.expectOne({ method: 'DELETE', url: `${GROUPS_URL}/4` });
+
+    fixture.destroy();
+    TestBed.inject(NgZone).run(() => request.flush(null, { status: 204, statusText: 'No Content' }));
+
+    http.expectOne(SIDEBAR_URL);
   });
 
   for (const [status, detail] of [

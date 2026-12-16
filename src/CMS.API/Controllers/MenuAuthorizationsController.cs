@@ -45,19 +45,30 @@ public class MenuAuthorizationsController(IAppRoleMenuItemRepository repository,
             return Conflict(new { message = $"AppRole '{current.RoleId}' sees every menu item; its authorization cannot be changed." });
         }
 
-        var known = (await items.GetAllAsync()).Select(i => i.Pkid).ToHashSet();
-        var unknown = request.MenuItemPkids!.Where(pkid => !known.Contains(pkid)).Distinct().ToList();
+        var unknown = await FindUnknownItemsAsync(request);
         if (unknown.Count > 0)
         {
-            ModelState.AddModelError(nameof(request.MenuItemPkids), $"Unknown menu item(s): {string.Join(", ", unknown)}");
-            return ValidationProblem(ModelState);
+            return UnknownItems(unknown);
         }
 
-        if (!await repository.ReplaceAsync(current.RoleId, request.MenuItemPkids!))
+        // The role or an item may have been deleted since; an item is then refused by the foreign key.
+        return await repository.ReplaceAsync(current.RoleId, request.MenuItemPkids!) switch
         {
-            return NotFound();
-        }
+            MenuWriteResult.NotFound => NotFound(),
+            MenuWriteResult.Conflict => UnknownItems(await FindUnknownItemsAsync(request)),
+            _ => Ok(await repository.GetByRoleIdAsync(current.RoleId)),
+        };
+    }
 
-        return Ok(await repository.GetByRoleIdAsync(current.RoleId));
+    private async Task<List<int>> FindUnknownItemsAsync(MenuAuthorizationRequest request)
+    {
+        var known = (await items.GetAllAsync()).Select(i => i.Pkid).ToHashSet();
+        return request.MenuItemPkids!.Where(pkid => !known.Contains(pkid)).Distinct().ToList();
+    }
+
+    private ActionResult UnknownItems(List<int> pkids)
+    {
+        ModelState.AddModelError(nameof(MenuAuthorizationRequest.MenuItemPkids), $"Unknown menu item(s): {string.Join(", ", pkids)}");
+        return ValidationProblem(ModelState);
     }
 }

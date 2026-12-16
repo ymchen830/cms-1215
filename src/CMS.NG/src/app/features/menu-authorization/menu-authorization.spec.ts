@@ -1,6 +1,6 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, TestRequest, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Component } from '@angular/core';
+import { Component, NgZone } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
@@ -62,7 +62,7 @@ describe('MenuAuthorizationPage', () => {
   const row = (label: string) =>
     Array.from(el().querySelectorAll<HTMLElement>('.tree .row')).find((r) => text(r.querySelector('label')) === label)!;
   const input = (label: string) => row(label).querySelector('input')!;
-  const notes = (label: string) => Array.from(row(label).querySelectorAll('.note')).map(text);
+  const notes = (label: string) => Array.from(row(label).querySelectorAll('p-tag, .admin-only')).map(text);
   const toggle = async (label: string) => {
     input(label).click();
     await refresh();
@@ -274,6 +274,18 @@ describe('MenuAuthorizationPage', () => {
     expect(notes('講座 Seminar')).toEqual(['已停用']);
     expect(input('講座 Seminar').checked).toBeTrue();
     expect(saveButton().disabled).toBeTrue();
+  });
+
+  it('refreshes the sidebar when the user has left the page before the save is answered', async () => {
+    await openUser();
+    await toggle('講座 Seminar');
+    const request = await save();
+    http.match(() => true);
+
+    fixture.destroy();
+    TestBed.inject(NgZone).run(() => request.flush({ ...USER, menuItemPkids: [10, 21, 30] }));
+
+    http.expectOne(`${API}/menus/mine`);
   });
 
   it('cannot be edited while saving', async () => {
