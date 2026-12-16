@@ -226,9 +226,15 @@ public class MenuItemRepositoryAuditTests
                 return table;
             }
 
+            if (sql.Contains("ISNULL(MAX(m.SortOrder), 0) + 1"))
+            {
+                Assert.Contains("FROM dbo.MenuItem m WITH (UPDLOCK, HOLDLOCK)", sql); // still the last place if a reorder runs
+                var group = (int)cmd.Param("MenuGroupPkid")!;
+                return Rows.Where(i => i.MenuGroupPkid == group).Select(i => i.SortOrder).DefaultIfEmpty().Max() + 1;
+            }
+
             if (sql.Contains("INSERT INTO dbo.MenuItem"))
             {
-                Assert.Contains("ISNULL(MAX(m.SortOrder), 0) + 1", sql);
                 var item = new MenuItem { Pkid = 100 };
                 Apply(item, cmd);
                 Rows.Add(item);
@@ -238,7 +244,6 @@ public class MenuItemRepositoryAuditTests
             var row = Rows.FirstOrDefault(i => i.Pkid == (int)cmd.Param("Pkid")!);
             if (sql.Contains("UPDATE dbo.MenuItem"))
             {
-                Assert.Contains("CASE WHEN MenuGroupPkid = @MenuGroupPkid THEN SortOrder", sql);
                 if (row is null) return 0;
                 Apply(row, cmd);
                 return 1;
@@ -257,15 +262,10 @@ public class MenuItemRepositoryAuditTests
             throw new NotSupportedException(sql);
         }
 
-        private void Apply(MenuItem i, ScriptedDbCommand cmd)
+        private static void Apply(MenuItem i, ScriptedDbCommand cmd)
         {
-            var group = (int)cmd.Param("MenuGroupPkid")!;
-            if (i.MenuGroupPkid != group)
-            {
-                i.SortOrder = Rows.Where(r => r.MenuGroupPkid == group).Select(r => r.SortOrder).DefaultIfEmpty().Max() + 1;
-            }
-
-            i.MenuGroupPkid = group;
+            i.MenuGroupPkid = (int)cmd.Param("MenuGroupPkid")!;
+            i.SortOrder = (int)cmd.Param("SortOrder")!;
             i.LabelEn = (string)cmd.Param("LabelEn")!;
             i.LabelZh = (string)cmd.Param("LabelZh")!;
             i.Route = (string)cmd.Param("Route")!;

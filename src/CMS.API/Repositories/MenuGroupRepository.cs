@@ -37,10 +37,11 @@ public class MenuGroupRepository(IDbConnectionFactory connectionFactory, IRowAud
 
     public async Task<MenuGroup> CreateAsync(MenuGroupRequest request)
     {
+        // Locked, so that a reorder cannot renumber the groups between finding the last place and taking it.
         const string sql = """
             INSERT INTO dbo.MenuGroup (LabelEn, LabelZh, Icon, SortOrder, IsActive)
             SELECT @LabelEn, @LabelZh, @Icon, ISNULL(MAX(g.SortOrder), 0) + 1, @IsActive
-            FROM dbo.MenuGroup g;
+            FROM dbo.MenuGroup g WITH (UPDLOCK, HOLDLOCK);
             SELECT CAST(SCOPE_IDENTITY() AS int);
             """;
 
@@ -88,6 +89,23 @@ public class MenuGroupRepository(IDbConnectionFactory connectionFactory, IRowAud
         await audit.LogUpdateAsync(transaction, TableName, AuditedColumns.Of(before), AuditedColumns.Of(after));
         transaction.Commit();
         return MenuWriteResult.Done;
+    }
+
+    public async Task<bool> ReorderAsync(IReadOnlyList<int> pkids)
+    {
+        // Locks every group and the gaps between them until the commit: none can be added or deleted meanwhile.
+        const string sql = "SELECT pkid AS Pkid, SortOrder FROM dbo.MenuGroup WITH (UPDLOCK, HOLDLOCK);";
+
+        using var connection = connectionFactory.CreateConnection();
+        using var transaction = await connection.OpenTransactionAsync();
+        var current = await connection.QueryAsync<MenuOrder.Row>(sql, transaction: transaction);
+        if (!await MenuOrder.SaveAsync(transaction, audit, TableName, current, pkids))
+        {
+            return false; // disposing the uncommitted transaction rolls it back
+        }
+
+        transaction.Commit();
+        return true;
     }
 
     public async Task<MenuWriteResult> DeleteAsync(int pkid)

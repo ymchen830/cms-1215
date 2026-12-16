@@ -14,6 +14,7 @@ public class MenuItemsController(IMenuItemRepository repository, IMenuGroupRepos
 {
     private const string RouteInUseMessage = "此頁面已在選單中";
     private const string ProtectedMessage = "「選單編輯」是管理選單的唯一入口，不能停用或刪除";
+    private const string OutdatedOrderMessage = "此群組的項目已有變動，請重新整理後再調整順序";
 
     /// <summary>The items of every menu group, by SortOrder then pkid, inactive ones included.</summary>
     [HttpGet]
@@ -139,4 +140,13 @@ public class MenuItemsController(IMenuItemRepository repository, IMenuGroupRepos
                 throw new ArgumentOutOfRangeException(nameof(result), result, null);
         }
     }
+
+    /// <summary>Save the order of the items in one group. The list must hold every current item of the group exactly once.</summary>
+    [HttpPut("order")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> Reorder([FromBody] MenuItemOrderRequest request) =>
+        await repository.ReorderAsync(request.MenuGroupPkid!.Value, request.Pkids!)
+            ? NoContent()
+            : BadRequest(new { message = OutdatedOrderMessage });
 }

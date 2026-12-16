@@ -25,6 +25,11 @@ export class MenuGroupService {
     return this.http.put<MenuGroup>(this.baseUrl, request);
   }
 
+  /** pkids: every group, in the new order. A 400 means the list no longer matches the groups. */
+  reorder(pkids: number[]): Observable<void> {
+    return this.http.put<void>(`${this.baseUrl}/order`, { pkids });
+  }
+
   delete(pkid: number): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/${pkid}`);
   }

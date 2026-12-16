@@ -7,8 +7,9 @@ using Microsoft.Data.SqlClient;
 namespace CMS.API.Repositories;
 
 /// <summary>
-/// Writes lock the menu group before the item, as MenuGroupRepository does, so that a group cannot be deactivated or
-/// deleted halfway, two items cannot get the same place, and concurrent saves wait for each other instead of deadlocking.
+/// Saving an item locks, always in this order: its menu group, the items of that group, the item itself. So the group
+/// cannot be deactivated or deleted halfway, and no other save or reorder can take or renumber the last place meanwhile.
+/// MenuGroupRepository also locks a group before items, so concurrent changes wait for each other instead of deadlocking.
 /// </summary>
 public class MenuItemRepository(IDbConnectionFactory connectionFactory, IRowAuditWriter audit) : IMenuItemRepository
 {
@@ -44,9 +45,7 @@ public class MenuItemRepository(IDbConnectionFactory connectionFactory, IRowAudi
     {
         const string sql = """
             INSERT INTO dbo.MenuItem (MenuGroupPkid, LabelEn, LabelZh, Route, Icon, SortOrder, IsActive)
-            SELECT @MenuGroupPkid, @LabelEn, @LabelZh, @Route, @Icon, ISNULL(MAX(m.SortOrder), 0) + 1, @IsActive
-            FROM dbo.MenuItem m
-            WHERE m.MenuGroupPkid = @MenuGroupPkid;
+            VALUES (@MenuGroupPkid, @LabelEn, @LabelZh, @Route, @Icon, @SortOrder, @IsActive);
             SELECT CAST(SCOPE_IDENTITY() AS int);
             """;
 
@@ -63,10 +62,11 @@ public class MenuItemRepository(IDbConnectionFactory connectionFactory, IRowAudi
             return (MenuItemWriteResult.Protected, null);
         }
 
+        var lastPlace = await LockLastPlaceAsync(connection, transaction, request);
         int pkid;
         try
         {
-            pkid = await connection.ExecuteScalarAsync<int>(sql, Normalize(request), transaction);
+            pkid = await connection.ExecuteScalarAsync<int>(sql, Normalize(request, lastPlace), transaction);
         }
         catch (SqlException ex) when (SqlErrors.IsDuplicateKey(ex.Number))
         {
@@ -81,7 +81,6 @@ public class MenuItemRepository(IDbConnectionFactory connectionFactory, IRowAudi
 
     public async Task<MenuItemWriteResult> UpdateAsync(MenuItemRequest request)
     {
-        // The right-hand sides see the old values: SortOrder changes only when the group does.
         const string sql = """
             UPDATE dbo.MenuItem
             SET MenuGroupPkid = @MenuGroupPkid,
@@ -89,10 +88,7 @@ public class MenuItemRepository(IDbConnectionFactory connectionFactory, IRowAudi
                 LabelZh = @LabelZh,
                 Route = @Route,
                 Icon = @Icon,
-                SortOrder = CASE WHEN MenuGroupPkid = @MenuGroupPkid THEN SortOrder
-                                 ELSE (SELECT ISNULL(MAX(m.SortOrder), 0) + 1
-                                       FROM dbo.MenuItem m
-                                       WHERE m.MenuGroupPkid = @MenuGroupPkid) END,
+                SortOrder = @SortOrder,
                 IsActive = @IsActive
             WHERE pkid = @Pkid;
             """;
@@ -105,6 +101,8 @@ public class MenuItemRepository(IDbConnectionFactory connectionFactory, IRowAudi
             return MenuItemWriteResult.GroupNotFound;
         }
 
+        // Before the item, also when it turns out not to move: a reorder locks the whole group from its first item on.
+        var lastPlace = await LockLastPlaceAsync(connection, transaction, request);
         var before = await GetByIdAsync(connection, transaction, request.Pkid);
         if (before is null)
         {
@@ -116,9 +114,10 @@ public class MenuItemRepository(IDbConnectionFactory connectionFactory, IRowAudi
             return MenuItemWriteResult.Protected;
         }
 
+        var place = before.MenuGroupPkid == request.MenuGroupPkid ? before.SortOrder : lastPlace;
         try
         {
-            await connection.ExecuteAsync(sql, Normalize(request), transaction);
+            await connection.ExecuteAsync(sql, Normalize(request, place), transaction);
         }
         catch (SqlException ex) when (SqlErrors.IsDuplicateKey(ex.Number))
         {
@@ -129,6 +128,28 @@ public class MenuItemRepository(IDbConnectionFactory connectionFactory, IRowAudi
         await audit.LogUpdateAsync(transaction, TableName, AuditedColumns.Of(before), AuditedColumns.Of(after));
         transaction.Commit();
         return MenuItemWriteResult.Done;
+    }
+
+    public async Task<bool> ReorderAsync(int menuGroupPkid, IReadOnlyList<int> pkids)
+    {
+        // Locks the items until the commit, and the gaps between them: none can be added to the group, deleted or
+        // moved meanwhile. The group itself is not locked, so this cannot deadlock with a change of the group.
+        const string sql = """
+            SELECT pkid AS Pkid, SortOrder
+            FROM dbo.MenuItem WITH (UPDLOCK, HOLDLOCK)
+            WHERE MenuGroupPkid = @MenuGroupPkid;
+            """;
+
+        using var connection = connectionFactory.CreateConnection();
+        using var transaction = await connection.OpenTransactionAsync();
+        var current = await connection.QueryAsync<MenuOrder.Row>(sql, new { MenuGroupPkid = menuGroupPkid }, transaction);
+        if (!await MenuOrder.SaveAsync(transaction, audit, TableName, current, pkids))
+        {
+            return false; // disposing the uncommitted transaction rolls it back
+        }
+
+        transaction.Commit();
+        return true;
     }
 
     public async Task<MenuItemWriteResult> DeleteAsync(int pkid)
@@ -159,13 +180,26 @@ public class MenuItemRepository(IDbConnectionFactory connectionFactory, IRowAudi
             "SELECT g.IsActive FROM dbo.MenuGroup g WITH (UPDLOCK) WHERE g.pkid = @MenuGroupPkid",
             new { request.MenuGroupPkid }, transaction);
 
+    /// <summary>
+    /// The place after the group's items. Locks them and the gaps between them until the commit, like ReorderAsync,
+    /// so that the place is still the last one when it is taken.
+    /// </summary>
+    private static Task<int> LockLastPlaceAsync(IDbConnection connection, IDbTransaction transaction, MenuItemRequest request) =>
+        connection.ExecuteScalarAsync<int>(
+            """
+            SELECT ISNULL(MAX(m.SortOrder), 0) + 1
+            FROM dbo.MenuItem m WITH (UPDLOCK, HOLDLOCK)
+            WHERE m.MenuGroupPkid = @MenuGroupPkid;
+            """,
+            new { request.MenuGroupPkid }, transaction);
+
     /// <summary>In a transaction the item is locked until the commit: what is checked is what gets changed.</summary>
     private static Task<MenuItem?> GetByIdAsync(IDbConnection connection, IDbTransaction? transaction, int pkid) =>
         connection.QuerySingleOrDefaultAsync<MenuItem>(
             SelectSql + (transaction is null ? "" : " WITH (UPDLOCK)") + " WHERE i.pkid = @Pkid",
             new { Pkid = pkid, AuthRoles.Admin, MenuRoutes.MenuEditor }, transaction);
 
-    private static object Normalize(MenuItemRequest r) => new
+    private static object Normalize(MenuItemRequest r, int sortOrder) => new
     {
         r.Pkid,
         MenuGroupPkid = r.MenuGroupPkid!.Value, // [Required]: the API has already refused null
@@ -173,6 +207,7 @@ public class MenuItemRepository(IDbConnectionFactory connectionFactory, IRowAudi
         LabelZh = r.LabelZh.Trim(),
         r.Route,
         r.Icon,
+        SortOrder = sortOrder,
         IsActive = r.IsActive!.Value,
     };
 

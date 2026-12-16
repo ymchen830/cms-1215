@@ -17,4 +17,7 @@ public interface IMenuItemRepository
 
     /// <summary>Also deletes the roles' authorizations for the item. Protected: it is the Menu Editor item.</summary>
     Task<MenuItemWriteResult> DeleteAsync(int pkid);
+
+    /// <summary>Puts the items of one group in this order. False, with nothing changed: the list is not exactly the group's current items.</summary>
+    Task<bool> ReorderAsync(int menuGroupPkid, IReadOnlyList<int> pkids);
 }

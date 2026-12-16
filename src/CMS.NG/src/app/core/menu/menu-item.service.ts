@@ -16,4 +16,9 @@ export class MenuItemService {
   getById(pkid: number): Observable<MenuItem> {
     return this.http.get<MenuItem>(`${this.baseUrl}/${pkid}`);
   }
+
+  /** pkids: every item of the group, in the new order. A 400 means the list no longer matches the group. */
+  reorder(menuGroupPkid: number, pkids: number[]): Observable<void> {
+    return this.http.put<void>(`${this.baseUrl}/order`, { menuGroupPkid, pkids });
+  }
 }
