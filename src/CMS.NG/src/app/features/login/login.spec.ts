@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
-import { AUTH_STORAGE_KEY, LOGIN_URL } from '../../core/auth/auth.service';
+import { AUTH_STORAGE_KEY, CHANGE_DEFAULT_PASSWORD_URL, LOGIN_URL } from '../../core/auth/auth.service';
 import { makeTestToken, storeTestProfile } from '../../core/auth/auth.testing';
 import { Login } from './login';
 
@@ -158,15 +158,95 @@ describe('Login', () => {
     expect(el().querySelector('.login-btn')).toBeNull();
   });
 
-  it('step 2 keeps the 變更密碼並登入 button disabled', async () => {
+  const NEW_PASSWORD = 'N3w-Passw0rd!';
+
+  const submitStep2 = () => {
+    el().querySelector('.change-password-card')!.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+  };
+
+  it('變更密碼並登入 posts the change, stores the session and goes to the return url', async () => {
+    await loginWithDefaultPassword('/courses');
+    const accessToken = makeTestToken({ role: 'User' });
+
+    setStep2(NEW_PASSWORD, NEW_PASSWORD);
+    expect(submitButton().disabled).toBeFalse();
+    submitStep2();
+
+    const req = http.expectOne(CHANGE_DEFAULT_PASSWORD_URL);
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({
+      userId: USER_ID,
+      currentPassword: DEFAULT_PASSWORD,
+      newPassword: NEW_PASSWORD,
+      confirmNewPassword: NEW_PASSWORD,
+    });
+    req.flush({ userId: USER_ID, userName: 'Alice Chen', accessToken, mustChangePassword: false });
+
+    expect(JSON.parse(sessionStorage.getItem(AUTH_STORAGE_KEY)!).accessToken).toBe(accessToken);
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/courses');
+  });
+
+  it('step 2 does not call the API while the new password is invalid', async () => {
     await loginWithDefaultPassword();
 
-    setStep2('N3w-Passw0rd!', 'N3w-Passw0rd!');
+    setStep2('abcdefgh', 'abcdefgh');
+    submitStep2();
 
-    expect(submitButton().disabled).toBeTrue();
-    submitButton().click();
-    http.expectNone(() => true);
+    http.expectNone(CHANGE_DEFAULT_PASSWORD_URL);
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
   });
+
+  it('on 401 shows 帳號或密碼錯誤 back on step 1 with the password cleared', async () => {
+    await loginWithDefaultPassword();
+    setStep2(NEW_PASSWORD, NEW_PASSWORD);
+    submitStep2();
+
+    http
+      .expectOne(CHANGE_DEFAULT_PASSWORD_URL)
+      .flush({ message: 'Invalid credentials.' }, { status: 401, statusText: 'Unauthorized' });
+    fixture.detectChanges();
+
+    expect(el().querySelector('.login-btn')).not.toBeNull();
+    expect(el().textContent).toContain('帳號或密碼錯誤');
+    expect(fixture.componentInstance.form.controls.password.value).toBe('');
+    expect(sessionStorage.getItem(AUTH_STORAGE_KEY)).toBeNull();
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it('on 400 stays on step 2 and shows the message from the API', async () => {
+    await loginWithDefaultPassword();
+    setStep2(NEW_PASSWORD, NEW_PASSWORD);
+    submitStep2();
+
+    http.expectOne(CHANGE_DEFAULT_PASSWORD_URL).flush(
+      { code: 'sameAsDefaultPassword', message: '新密碼不可與預設密碼相同 (The new password must not be the default password.)' },
+      { status: 400, statusText: 'Bad Request' },
+    );
+    fixture.detectChanges();
+
+    expect(el().textContent).toContain('首次登入請變更密碼');
+    expect(el().textContent).toContain('新密碼不可與預設密碼相同');
+    expect(sessionStorage.getItem(AUTH_STORAGE_KEY)).toBeNull();
+  });
+
+  for (const [status, message] of [
+    [0, '無法連線到伺服器'],
+    [500, '變更密碼失敗，請稍後再試'],
+  ] as const) {
+    it(`on status ${status} stays on step 2 and shows ${message}`, async () => {
+      await loginWithDefaultPassword();
+      setStep2(NEW_PASSWORD, NEW_PASSWORD);
+      submitStep2();
+
+      http.expectOne(CHANGE_DEFAULT_PASSWORD_URL).flush(null, { status, statusText: 'Error' });
+      fixture.detectChanges();
+
+      expect(el().textContent).toContain('首次登入請變更密碼');
+      expect(el().textContent).toContain(message);
+      expect(sessionStorage.getItem(AUTH_STORAGE_KEY)).toBeNull();
+    });
+  }
 
   it('step 2 shows required errors', async () => {
     await loginWithDefaultPassword();

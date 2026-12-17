@@ -35,10 +35,13 @@
       <p-button class="login-btn" type="submit" label="登入" icon="pi pi-sign-in" [loading]="submitting()" styleClass="w-full" />
     </form>
   } @else {
-    <!-- Submitting the new password is not wired yet: the 變更密碼並登入 button stays disabled. -->
-    <form class="login-card change-password-card" [formGroup]="passwordForm" novalidate>
+    <form class="login-card change-password-card" [formGroup]="passwordForm" (ngSubmit)="changePassword()" novalidate>
       <h1>首次登入請變更密碼</h1>
       <p class="intro">您目前使用的是系統預設密碼，請先設定新密碼才能繼續使用系統。</p>
+
+      @if (errorMessage(); as message) {
+        <p-message class="login-error" severity="error" [text]="message" />
+      }
 
       <div class="form-field">
         <label for="newPassword">新密碼 <span class="required">*</span></label>
@@ -85,7 +88,7 @@
         type="submit"
         label="變更密碼並登入"
         icon="pi pi-key"
-        [disabled]="true"
+        [loading]="submitting()"
         styleClass="w-full"
       />
       <p-button

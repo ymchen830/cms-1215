@@ -5,7 +5,10 @@ import { MessageService } from 'primeng/api';
 import { catchError, throwError } from 'rxjs';
 import { environment } from '@env/environment';
 import { isServerError } from '../http/server-error';
-import { AuthService, LOGIN_URL } from './auth.service';
+import { AuthService, CHANGE_DEFAULT_PASSWORD_URL, LOGIN_URL } from './auth.service';
+
+/** Anonymous calls: no token is sent, and their 401 means wrong credentials, left to the Login page. */
+const ANONYMOUS_URLS = [LOGIN_URL, CHANGE_DEFAULT_PASSWORD_URL];
 
 /** Shown when a 5xx has no `message` in its body, e.g. an error page from a proxy. */
 export const DEFAULT_SERVER_ERROR = '系統發生未預期的錯誤，請稍後再試。';
@@ -13,7 +16,8 @@ export const DEFAULT_SERVER_ERROR = '系統發生未預期的錯誤，請稍後�
 /**
  * Adds `Authorization: Bearer <token>` to every request for our API, and on a 401 from the API
  * (expired / invalid token) clears sessionStorage and returns to the Login page.
- * A 401 from the login call itself just means a wrong password, so it is left to the Login page.
+ * A 401 from the anonymous login / change-default-password calls just means wrong credentials, so it is
+ * left to the Login page.
  * A 403 (signed in, but without the required role, e.g. Admin) keeps the session and shows 權限不足.
  * A 5xx keeps the session and shows 系統錯誤 with the API's safe `message`.
  * Every error is still rethrown, so pages and forms handle 400 / 404 / 409 themselves.
@@ -26,14 +30,14 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const auth = inject(AuthService);
   const router = inject(Router);
   const messages = inject(MessageService, { optional: true });
-  const isLogin = req.url === LOGIN_URL;
+  const isAnonymous = ANONYMOUS_URLS.includes(req.url);
 
-  const token = isLogin ? null : auth.getToken();
+  const token = isAnonymous ? null : auth.getToken();
   const request = token ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : req;
 
   return next(request).pipe(
     catchError((error: unknown) => {
-      if (!isLogin && error instanceof HttpErrorResponse && error.status === 401) {
+      if (!isAnonymous && error instanceof HttpErrorResponse && error.status === 401) {
         auth.clearSession();
         const returnUrl = router.url;
         router.navigate(['/login'], {

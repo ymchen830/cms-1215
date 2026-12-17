@@ -101,6 +101,42 @@ export class Login implements OnInit {
     });
   }
 
+  /** 變更密碼並登入: sets the new password with the credentials from step 1; the API then signs the user in. */
+  changePassword(): void {
+    if (this.passwordForm.invalid || this.submitting() || !this.pendingCredentials) {
+      this.passwordForm.markAllAsTouched();
+      return;
+    }
+
+    const { userId, password } = this.pendingCredentials;
+    this.submitting.set(true);
+    this.errorMessage.set(null);
+    this.auth.changeDefaultPassword({ userId, currentPassword: password, ...this.passwordForm.getRawValue() }).subscribe({
+      next: () => {
+        this.submitting.set(false);
+        this.pendingCredentials = null;
+        this.router.navigateByUrl(this.returnUrl());
+      },
+      error: (err: HttpErrorResponse) => {
+        this.submitting.set(false);
+        if (err.status === 401) {
+          // The credentials no longer check out (e.g. reset or deactivated meanwhile): sign in again.
+          this.backToLogin();
+          this.errorMessage.set('帳號或密碼錯誤');
+          return;
+        }
+        const apiMessage: unknown = err.error?.message;
+        this.errorMessage.set(
+          err.status === 400 && typeof apiMessage === 'string' && apiMessage
+            ? apiMessage
+            : err.status === 0
+              ? '無法連線到伺服器'
+              : '變更密碼失敗，請稍後再試',
+        );
+      },
+    });
+  }
+
   /** 返回登入: back to step 1, forgetting every password typed so far. */
   backToLogin(): void {
     this.pendingCredentials = null;

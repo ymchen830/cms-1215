@@ -4,6 +4,7 @@ import { Observable, tap } from 'rxjs';
 import { environment } from '@env/environment';
 import {
   AuthProfile,
+  ChangeDefaultPasswordRequest,
   ChangePasswordRequest,
   LoginRequest,
   LoginResponse,
@@ -19,6 +20,12 @@ export const LOGIN_URL = `${environment.apiUrl}/Auth/login`;
 
 /** URL of the signed-in user's own profile (GET / PUT, needs a token). */
 export const PROFILE_URL = `${environment.apiUrl}/Auth/profile`;
+
+/**
+ * URL for a user still on the system default password to set a new one and sign in (POST, anonymous:
+ * the user has no token yet).
+ */
+export const CHANGE_DEFAULT_PASSWORD_URL = `${environment.apiUrl}/Auth/change-default-password`;
 
 /** URL for the signed-in user to change their own password (POST, needs a token). */
 export const CHANGE_PASSWORD_URL = `${environment.apiUrl}/Auth/change-password`;
@@ -45,23 +52,18 @@ export class AuthService {
    * errors the observable (nothing is stored), so the caller shows its failure message.
    */
   login(request: LoginRequest): Observable<LoginResponse> {
-    return this.http.post<LoginResponse>(LOGIN_URL, request).pipe(
-      tap((response) => {
-        if (response.mustChangePassword) {
-          return;
-        }
-        if (!response.accessToken) {
-          throw new Error('Login response has no accessToken.');
-        }
-        const profile: AuthProfile = {
-          userId: response.userId,
-          userName: response.userName,
-          accessToken: response.accessToken,
-        };
-        sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(profile));
-        this.profileState.set(profile);
-      }),
-    );
+    return this.http.post<LoginResponse>(LOGIN_URL, request).pipe(tap((response) => this.startSession(response)));
+  }
+
+  /**
+   * First password change for a user still on the default password (after login answered mustChangePassword).
+   * On success the API signs the user in: the profile is stored exactly as after a login.
+   * 401 when the credentials no longer check out; 400 { code, message } when the new password is rejected.
+   */
+  changeDefaultPassword(request: ChangeDefaultPasswordRequest): Observable<LoginResponse> {
+    return this.http
+      .post<LoginResponse>(CHANGE_DEFAULT_PASSWORD_URL, request)
+      .pipe(tap((response) => this.startSession(response)));
   }
 
   /** The signed-in user's profile (UserId, UserName, roles) from the API. */
@@ -99,6 +101,23 @@ export class AuthService {
 
   hasRole(role: string): boolean {
     return this.roles().includes(role);
+  }
+
+  /** Stores the profile from a login-shaped response; nothing when the user must change the password first. */
+  private startSession(response: LoginResponse): void {
+    if (response.mustChangePassword) {
+      return;
+    }
+    if (!response.accessToken) {
+      throw new Error('Login response has no accessToken.');
+    }
+    const profile: AuthProfile = {
+      userId: response.userId,
+      userName: response.userName,
+      accessToken: response.accessToken,
+    };
+    sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(profile));
+    this.profileState.set(profile);
   }
 
   private setUserName(userName: string): void {

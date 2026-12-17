@@ -5,7 +5,7 @@ import { Router, provideRouter } from '@angular/router';
 import { MessageService } from 'primeng/api';
 import { environment } from '@env/environment';
 import { DEFAULT_SERVER_ERROR, authInterceptor } from './auth.interceptor';
-import { AuthService, LOGIN_URL } from './auth.service';
+import { AUTH_STORAGE_KEY, AuthService, CHANGE_DEFAULT_PASSWORD_URL, LOGIN_URL } from './auth.service';
 import { storeTestProfile } from './auth.testing';
 
 describe('authInterceptor', () => {
@@ -175,5 +175,19 @@ describe('authInterceptor', () => {
     req.flush({ message: 'Invalid credentials.' }, { status: 401, statusText: 'Unauthorized' });
 
     expect(router.navigate).not.toHaveBeenCalled();
+  });
+
+  it('sends no token to change-default-password, and its 401 (wrong credentials) keeps the session and does not redirect', () => {
+    storeTestProfile(['User']);
+    const stored = sessionStorage.getItem(AUTH_STORAGE_KEY);
+
+    client.post(CHANGE_DEFAULT_PASSWORD_URL, {}).subscribe({ error: () => undefined });
+
+    const req = http.expectOne(CHANGE_DEFAULT_PASSWORD_URL);
+    expect(req.request.headers.has('Authorization')).toBeFalse();
+    req.flush({ message: 'Invalid credentials.' }, { status: 401, statusText: 'Unauthorized' });
+
+    expect(router.navigate).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem(AUTH_STORAGE_KEY)).toBe(stored);
   });
 });
