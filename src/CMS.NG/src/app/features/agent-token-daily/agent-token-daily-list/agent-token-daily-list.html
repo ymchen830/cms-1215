@@ -14,7 +14,7 @@
 
 <div class="table-card">
   <p-table
-    [value]="rowsData()"
+    [value]="usageRows()"
     [loading]="loading()"
     [paginator]="true"
     paginatorPosition="top"
@@ -56,13 +56,13 @@
     </ng-template>
 
     <ng-template #footer>
-      @if (rowsData().length) {
+      @if (usageRows().length) {
         <tr class="totals-row">
           <td colspan="4">合計（目前篩選結果）</td>
           <td class="col-number">{{ totals().tokensIn | number }}</td>
           <td class="col-number">{{ totals().tokensOut | number }}</td>
           <td class="col-number">
-            {{ totals().cost === null ? '—' : (totals().cost | number: '1.2-6') }}
+            {{ totals().cost === null ? '未知' : (totals().cost | number: '1.2-6') }}
             @if (totals().costPartlyUnknown) {
               <p-tag class="partly-unknown" value="部分未知" severity="warn" />
             }

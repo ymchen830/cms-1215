@@ -61,6 +61,7 @@ public sealed class AdminAuthorizationTests : IDisposable
         { "GET", "/api/menuAuthorizations/User", null },
         { "PUT", "/api/menuAuthorizations", """{"roleId":"User","menuItemPkids":[2]}""" },
         { "GET", "/api/lookups/appRoles", null },
+        { "GET", "/api/lookups/appUsers", null },
         { "POST", "/api/agent-token-daily/query", "{}" },
     };
 
@@ -141,6 +142,7 @@ public sealed class AdminAuthorizationTests : IDisposable
     [InlineData("/api/menuItems")]
     [InlineData("/api/menuAuthorizations/User")]
     [InlineData("/api/lookups/appRoles")]
+    [InlineData("/api/lookups/appUsers")]
     public async Task AdminEndpoint_AdminRole_Returns200(string url)
     {
         var response = await SendAsync("GET", url, null, _factory.CreateAccessToken(roleIds: ["User", AuthRoles.Admin]));
@@ -191,13 +193,14 @@ public sealed class AdminAuthorizationTests : IDisposable
     }
 
     [Fact]
-    public void Lookups_OnlyAppRolesRequiresAdmin()
+    public void Lookups_OnlyAppRolesAndAppUsersRequireAdmin()
     {
         var adminOnly = typeof(LookupsController).GetMethods()
             .Where(m => m.GetCustomAttributes<AuthorizeAttribute>().Any(a => a.Roles == AuthRoles.Admin))
-            .Select(m => m.Name);
+            .Select(m => m.Name)
+            .Order();
 
-        Assert.Equal([nameof(LookupsController.GetAppRoles)], adminOnly);
+        Assert.Equal([nameof(LookupsController.GetAppRoles), nameof(LookupsController.GetAppUsers)], adminOnly);
     }
 
     // ---------- helpers ----------

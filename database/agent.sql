@@ -6,11 +6,13 @@ GO
   Written by POST /api/agent-token-sessions (the SessionEnd hook); a resubmitted session replaces all of its rows.
   TokensIn counts every input token: plain input + cache write + cache read. Cost is in USD, NULL while unpriced.
   CacheWrite1hTokens is the part of CacheWriteTokens written to the 1-hour cache; the rest went to the 5-minute one.
+  Safe to re-run on an existing database: the table is created only when missing and the view is replaced.
 */
 SET ANSI_NULLS ON
 GO
 SET QUOTED_IDENTIFIER ON
 GO
+IF OBJECT_ID(N'dbo.AgentTokenSession', N'U') IS NULL
 CREATE TABLE [dbo].[AgentTokenSession](
 	[pkid] [int] IDENTITY(1,1) NOT NULL,
 	[SessionId] [nvarchar](100) NOT NULL,
@@ -42,7 +44,7 @@ GO
   One row per user, Taipei date, project and model: the sessions summed (POST /api/agent-token-daily/query).
   Cost is NULL when any summed row's Cost is NULL: an unknown price is not counted as 0.
 */
-CREATE VIEW [dbo].[vw_AgentTokenDaily]
+CREATE OR ALTER VIEW [dbo].[vw_AgentTokenDaily]
 AS
 SELECT [UserId],
        [UsageDate],

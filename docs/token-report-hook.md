@@ -68,7 +68,7 @@ Common log lines:
 
 ## What is reported
 - **Project**: the repo name of the session folder's git remote (`origin`, else the first remote), e.g. `https://github.com/<owner>/cms-1215.git` → `cms-1215`. Outside a git repo, or in a repo without a remote, the folder name.
-- **Per Taipei date × model**: `inputTokens`, `outputTokens`, `cacheWriteTokens` (all cache writes), `cacheWrite1hTokens` (the 1-hour part of the cache writes) and `cacheReadTokens`. A response written over several transcript lines is counted once, on the date of its first line.
+- **Per Taipei date × model**: `inputTokens`, `outputTokens`, `cacheWriteTokens` (all cache writes), `cacheWrite1hTokens` (the 1-hour part of the cache writes) and `cacheReadTokens`. A response written over several transcript lines is counted once, on the date of its first line (if its lines disagree on `output_tokens`, the largest is used).
 - Not counted: Claude Code's internal background calls that leave no assistant line in the transcript, so totals can be slightly below Claude Code's own cost figure.
 
 ## Development

@@ -12,6 +12,7 @@ namespace CMS.API.Controllers;
 [Produces("application/json")]
 public class LookupsController(
     IAppRoleRepository appRoleRepository,
+    IAppUserRepository appUserRepository,
     IPublishStatusRepository publishStatusRepository,
     IPartnerRepository partnerRepository,
     ICourseGroupRepository courseGroupRepository,
@@ -26,6 +27,12 @@ public class LookupsController(
     [Authorize(Roles = AuthRoles.Admin)]
     public async Task<ActionResult<IEnumerable<AppRoleLookup>>> GetAppRoles() =>
         Ok(await appRoleRepository.GetLookupAsync());
+
+    /// <summary>Admin only: the user list is used only by Admin pages (the Agent Token usage filter).</summary>
+    [HttpGet("appUsers")]
+    [Authorize(Roles = AuthRoles.Admin)]
+    public async Task<ActionResult<IEnumerable<AppUserLookup>>> GetAppUsers() =>
+        Ok(await appUserRepository.GetLookupAsync());
 
     /// <summary>Open to every signed-in user: the Course pages (not Admin-only) need it.</summary>
     [HttpGet("publishStatuses")]

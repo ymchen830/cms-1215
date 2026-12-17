@@ -60,6 +60,12 @@ public class FakeAppUserRepository : IAppUserRepository
 
     public Task<AppUser?> GetByIdAsync(string userId) => Task.FromResult(Find(userId));
 
+    public Task<IEnumerable<AppUserLookup>> GetLookupAsync() =>
+        Task.FromResult<IEnumerable<AppUserLookup>>(_users
+            .OrderBy(u => u.UserId)
+            .Select(u => new AppUserLookup { UserId = u.UserId, UserName = u.UserName })
+            .ToList());
+
     public Task<AppUser> CreateAsync(AppUserRequest request, string passwordHash)
     {
         var user = NewUser(_nextPkid++, request.UserId, request.UserName, request.IsActive, null, [.. request.RoleIds]);

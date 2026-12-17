@@ -48,6 +48,7 @@ public sealed class AuthorizationTests : IDisposable
         "/api/courses",
         "/api/featuredPromoItems",
         "/api/lookups/appRoles",
+        "/api/lookups/appUsers",
         "/api/rowaudit?tableName=Course&pkid=1",
         "/api/menus/mine",
     ];

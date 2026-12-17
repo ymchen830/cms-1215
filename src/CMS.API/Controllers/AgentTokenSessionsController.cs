@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using CMS.API.Infrastructure;
 using CMS.API.Models;
 using CMS.API.Repositories;
@@ -34,7 +33,10 @@ public class AgentTokenSessionsController(
             return ValidationProblem(ModelState);
         }
 
-        if (request.Items!.Any(item => !TryTotalInput(item, out _)))
+        // Each item's totals, worked out once.
+        var items = request.Items!.Select(item => new PricedItem(item, TotalInput(item), CostOf(item))).ToList();
+
+        if (items.Any(p => p.TokensIn is null))
         {
             ModelState.AddModelError(nameof(request.Items), "Too many input tokens.");
             return ValidationProblem(ModelState);
@@ -48,19 +50,20 @@ public class AgentTokenSessionsController(
 
         // A later date means a wrong clock on the developer's machine. No earliest date: a resumed session can be old.
         var today = TaipeiTime.Today(time);
-        for (var i = 0; i < request.Items!.Count; i++)
+        for (var i = 0; i < items.Count; i++)
         {
-            if (request.Items[i].UsageDate > today)
+            var item = items[i].Item;
+            if (item.UsageDate > today)
             {
                 ModelState.AddModelError($"{nameof(request.Items)}[{i}].{nameof(AgentTokenSessionItem.UsageDate)}", $"Later than today in Taipei ({today:yyyy-MM-dd}).");
             }
 
             // The 1-hour cache writes are part of CacheWriteTokens, so they never add tokens of their own.
-            if (request.Items[i].CacheWrite1hTokens > request.Items[i].CacheWriteTokens)
+            if (item.CacheWrite1hTokens > item.CacheWriteTokens)
             {
                 ModelState.AddModelError($"{nameof(request.Items)}[{i}].{nameof(AgentTokenSessionItem.CacheWrite1hTokens)}", "More than the cache write tokens.");
             }
-            else if (CostOf(request.Items[i]) > ModelPricing.MaxCost)
+            else if (items[i].Cost > ModelPricing.MaxCost)
             {
                 ModelState.AddModelError($"{nameof(request.Items)}[{i}]", "Too many tokens: the cost is more than the Cost column holds.");
             }
@@ -80,21 +83,21 @@ public class AgentTokenSessionsController(
 
         var sessionId = request.SessionId.Trim();
 
-        var rows = request.Items!
-            .Where(item => item.InputTokens > 0 || item.OutputTokens > 0 || item.CacheWriteTokens > 0 || item.CacheReadTokens > 0)
-            .Select(item => new AgentTokenSession
+        var rows = items
+            .Where(p => p.Item.InputTokens > 0 || p.Item.OutputTokens > 0 || p.Item.CacheWriteTokens > 0 || p.Item.CacheReadTokens > 0)
+            .Select(p => new AgentTokenSession
         {
             SessionId = sessionId,
             UserId = user!.UserId, // as dbo.AppUser has it
-            UsageDate = item.UsageDate!.Value,
+            UsageDate = p.Item.UsageDate!.Value,
             Project = request.Project.Trim(),
-            Model = item.Model.Trim(),
-            TokensIn = TryTotalInput(item, out var tokensIn) ? tokensIn : throw new UnreachableException(),
-            TokensOut = item.OutputTokens!.Value,
-            CacheWriteTokens = item.CacheWriteTokens!.Value,
-            CacheWrite1hTokens = item.CacheWrite1hTokens ?? 0,
-            CacheReadTokens = item.CacheReadTokens!.Value,
-            Cost = CostOf(item),
+            Model = p.Item.Model.Trim(),
+            TokensIn = p.TokensIn!.Value, // checked above
+            TokensOut = p.Item.OutputTokens!.Value,
+            CacheWriteTokens = p.Item.CacheWriteTokens!.Value,
+            CacheWrite1hTokens = p.Item.CacheWrite1hTokens ?? 0,
+            CacheReadTokens = p.Item.CacheReadTokens!.Value,
+            Cost = p.Cost,
         }).ToList();
 
         if (rows.Count == 0)
@@ -118,18 +121,19 @@ public class AgentTokenSessionsController(
         pricing.Cost(item.Model, item.InputTokens!.Value, item.OutputTokens!.Value,
             item.CacheWriteTokens!.Value, item.CacheWrite1hTokens ?? 0, item.CacheReadTokens!.Value);
 
-    /// <summary>Every input token: plain input + cache write + cache read. False: more than a bigint holds.</summary>
-    private static bool TryTotalInput(AgentTokenSessionItem item, out long total)
+    /// <summary>Every input token: plain input + cache write + cache read; null when that is more than a bigint holds.</summary>
+    private static long? TotalInput(AgentTokenSessionItem item)
     {
         try
         {
-            total = checked(item.InputTokens!.Value + item.CacheWriteTokens!.Value + item.CacheReadTokens!.Value);
-            return true;
+            return checked(item.InputTokens!.Value + item.CacheWriteTokens!.Value + item.CacheReadTokens!.Value);
         }
         catch (OverflowException)
         {
-            total = 0;
-            return false;
+            return null;
         }
     }
+
+    /// <summary>An item with its total input tokens (null: too many) and its cost (null: no price).</summary>
+    private sealed record PricedItem(AgentTokenSessionItem Item, long? TokensIn, decimal? Cost);
 }

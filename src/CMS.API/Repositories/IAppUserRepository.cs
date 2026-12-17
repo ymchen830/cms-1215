@@ -7,6 +7,9 @@ public interface IAppUserRepository
     Task<IEnumerable<AppUser>> GetAllAsync();
     Task<IEnumerable<AppUser>> QueryAsync(AppUserQuery query);
     Task<AppUser?> GetByIdAsync(string userId);
+
+    /// <summary>Every user, active or not, as {UserId, UserName} ordered by UserId (for dropdowns).</summary>
+    Task<IEnumerable<AppUserLookup>> GetLookupAsync();
     Task<AppUser> CreateAsync(AppUserRequest request, string passwordHash);
 
     /// <summary>

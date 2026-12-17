@@ -4,9 +4,11 @@ using CMS.API.Infrastructure;
 using CMS.API.Repositories;
 using CMS.API.Tests.Fakes;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 
 namespace CMS.API.Tests;
@@ -136,6 +138,39 @@ public sealed class AgentTokenCostEndpointTests : IDisposable
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         Assert.Null(Assert.Single(Rows).Cost);
         Assert.Single(_logs.Entries, e => e.Level == LogLevel.Warning && e.Message.Contains("test-incomplete-model"));
+    }
+
+    [Fact]
+    public async Task Submit_ResentAfterThePricesChange_StoresTheCostAtTheNewPrices()
+    {
+        // At the old prices: 1000 x 3 + 2000 x 15 + 4000 x 0.3 = 3000 + 30000 + 1200 = 34200 per million = 0.0342 USD
+        var first = await Submit(Item("test-model", 1000, 2000, 0, 0, 4000));
+        Assert.Equal(HttpStatusCode.NoContent, first.StatusCode);
+        Assert.Equal(0.0342m, Assert.Single(Rows).Cost);
+
+        // ModelPricing reads the settings once, so new prices mean a restarted API over the same stored rows.
+        var stored = (FakeAgentTokenSessionRepository)_factory.Services.GetRequiredService<IAgentTokenSessionRepository>();
+        using var repriced = _factory.WithWebHostBuilder(b => b
+            .ConfigureAppConfiguration(config => config.AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ModelPricing:test-model:Input"] = "5",
+                ["ModelPricing:test-model:Output"] = "25",
+                ["ModelPricing:test-model:CacheRead"] = "0.5",
+            }))
+            .ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IAgentTokenSessionRepository>();
+                services.AddSingleton<IAgentTokenSessionRepository>(stored);
+            }));
+        using var client = repriced.CreateClient();
+        client.DefaultRequestHeaders.Authorization = null;
+        client.DefaultRequestHeaders.Add(AgentReportApiKeyAttribute.HeaderName, CmsApiFactory.TestAgentReportApiKey);
+
+        // The same session again, at the new prices: 1000 x 5 + 2000 x 25 + 4000 x 0.5 = 5000 + 50000 + 2000 = 57000 per million = 0.057 USD
+        var resent = await client.PostAsJsonAsync(Url, new { sessionId = "session-1", userId = "alice@example.com", project = "cms-1215", items = new[] { Item("test-model", 1000, 2000, 0, 0, 4000) } });
+
+        Assert.Equal(HttpStatusCode.NoContent, resent.StatusCode);
+        Assert.Equal(0.057m, Assert.Single(stored.Rows).Cost);
     }
 
     [Fact]
