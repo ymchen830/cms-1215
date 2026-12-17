@@ -51,6 +51,15 @@ public sealed class ChangePasswordEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task ValidChange_LeavesTheAuditOperatorToTheJwtUser()
+    {
+        await ChangeAsync(Alice, FakeAuthRepository.AlicePassword, NewPassword, NewPassword);
+
+        // No auditUserName override: the row audit names the signed-in user from the JWT, as before.
+        Assert.Equal([null], Repo.PasswordAuditUserNames);
+    }
+
+    [Fact]
     public async Task ValidChange_ResponseCarriesNoPasswordData()
     {
         var response = await ChangeAsync(Alice, FakeAuthRepository.AlicePassword, NewPassword, NewPassword);

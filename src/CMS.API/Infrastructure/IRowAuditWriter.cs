@@ -12,8 +12,11 @@ public interface IRowAuditWriter
     /// <summary>ActionDesc = the value of the entity's first string property.</summary>
     Task LogInsertAsync<T>(IDbTransaction transaction, string tableName, T entity) where T : class;
 
-    /// <summary>ActionDesc = comma-separated names of the properties that changed. Nothing changed: no row is written.</summary>
-    Task LogUpdateAsync<T>(IDbTransaction transaction, string tableName, T before, T after) where T : class;
+    /// <summary>
+    /// ActionDesc = comma-separated names of the properties that changed. Nothing changed: no row is written.
+    /// UserName = &lt;paramref name="userName"/&gt; when given, else the current request's user (or "system").
+    /// </summary>
+    Task LogUpdateAsync<T>(IDbTransaction transaction, string tableName, T before, T after, string? userName = null) where T : class;
 
     /// <summary>ActionDesc = the value of the deleted entity's first string property.</summary>
     Task LogDeleteAsync<T>(IDbTransaction transaction, string tableName, T entity) where T : class;
