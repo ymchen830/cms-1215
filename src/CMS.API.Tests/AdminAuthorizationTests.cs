@@ -67,7 +67,8 @@ public sealed class AdminAuthorizationTests : IDisposable
 
     /// <summary>Endpoints every signed-in user may use, whatever their roles.</summary>
     public static TheoryData<string> OpenGetUrls =>
-    [
+    new()
+    {
         "/api/partners",
         "/api/courseGroups",
         "/api/courses",
@@ -76,7 +77,7 @@ public sealed class AdminAuthorizationTests : IDisposable
         "/api/lookups/partners",
         "/api/lookups/courseGroups",
         "/api/menus/mine",
-    ];
+    };
 
     // ---------- Admin-only: 403 for non-Admin ----------
 

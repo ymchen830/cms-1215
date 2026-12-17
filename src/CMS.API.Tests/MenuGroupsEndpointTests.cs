@@ -90,7 +90,8 @@ public sealed class MenuGroupsEndpointTests : IDisposable
 
     /// <summary>Bodies that break one rule each, sent to both POST and PUT (pkid 3 is the Course group).</summary>
     public static TheoryData<string> InvalidBodies =>
-    [
+    new()
+    {
         """{"pkid":3,"labelZh":"課程","icon":"pi pi-book","isActive":true}""",
         """{"pkid":3,"labelEn":"Course","icon":"pi pi-book","isActive":true}""",
         """{"pkid":3,"labelEn":"Course","labelZh":"課程","isActive":true}""",
@@ -103,7 +104,7 @@ public sealed class MenuGroupsEndpointTests : IDisposable
         """{"pkid":3,"labelEn":"Course","labelZh":"課程","icon":"book","isActive":true}""",
         """{"pkid":3,"labelEn":"Course","labelZh":"課程","icon":"pi pi-book nav-item","isActive":true}""",
         """{"pkid":3,"labelEn":"Course","labelZh":"課程","icon":"pi pi-書","isActive":true}""",
-    ];
+    };
 
     [Theory]
     [MemberData(nameof(InvalidBodies))]

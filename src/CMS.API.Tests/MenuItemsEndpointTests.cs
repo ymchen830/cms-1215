@@ -308,12 +308,13 @@ public sealed class MenuItemsEndpointTests : IDisposable
         new { pkid, menuGroupPkid, labelEn, labelZh = "選單編輯", route, icon = "pi pi-cog", isActive };
 
     public static TheoryData<object> ForbiddenMenuEditorChanges =>
-    [
+    new()
+    {
         MenuEditor("Changed", isActive: false),
         MenuEditor("Changed", route: "/reports"),
         MenuEditor("Changed", route: "/Menu-Editor"), // the client has no such page: its routes are case-sensitive
         MenuEditor("Changed", menuGroupPkid: 4), // inactive group
-    ];
+    };
 
     [Theory]
     [MemberData(nameof(ForbiddenMenuEditorChanges), DisableDiscoveryEnumeration = true)]

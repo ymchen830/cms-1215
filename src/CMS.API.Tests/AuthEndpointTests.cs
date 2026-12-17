@@ -44,6 +44,7 @@ public sealed class AuthEndpointTests : IDisposable
         var profile = await response.Content.ReadFromJsonAsync<LoginResponse>();
         Assert.Equal(Alice, profile!.UserId);
         Assert.Equal("Alice Chen", profile.UserName);
+        Assert.NotNull(profile.AccessToken);
         Assert.Equal(3, profile.AccessToken.Split('.').Length);
     }
 
@@ -283,7 +284,10 @@ public sealed class AuthEndpointTests : IDisposable
     {
         var response = await LoginAsync(userId, password);
         response.EnsureSuccessStatusCode();
-        return (await response.Content.ReadFromJsonAsync<LoginResponse>())!.AccessToken;
+        var login = await response.Content.ReadFromJsonAsync<LoginResponse>();
+        Assert.NotNull(login);
+        Assert.NotNull(login.AccessToken);
+        return login.AccessToken;
     }
 
     private static JwtSecurityToken ReadToken(string accessToken) =>

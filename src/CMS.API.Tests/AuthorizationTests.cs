@@ -39,7 +39,8 @@ public sealed class AuthorizationTests : IDisposable
 
     /// <summary>One GET endpoint from every protected controller.</summary>
     public static TheoryData<string> ProtectedGetUrls =>
-    [
+    new()
+    {
         "/api/appRoles",
         "/api/appUsers",
         "/api/publishStatuses",
@@ -51,7 +52,7 @@ public sealed class AuthorizationTests : IDisposable
         "/api/lookups/appUsers",
         "/api/rowaudit?tableName=Course&pkid=1",
         "/api/menus/mine",
-    ];
+    };
 
     // ---------- 401 without a valid token ----------
 
@@ -155,7 +156,9 @@ public sealed class AuthorizationTests : IDisposable
         login.EnsureSuccessStatusCode();
         var profile = await login.Content.ReadFromJsonAsync<LoginResponse>();
 
-        var response = await SendAsync(ProtectedUrl, profile!.AccessToken);
+        Assert.NotNull(profile);
+        Assert.NotNull(profile.AccessToken);
+        var response = await SendAsync(ProtectedUrl, profile.AccessToken);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
