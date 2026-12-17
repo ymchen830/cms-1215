@@ -13,7 +13,9 @@ namespace CMS.API.Controllers;
 [Produces("application/json")]
 [AllowAnonymous] // no JWT: the hook cannot sign in
 [AgentReportApiKey]
-public class AgentTokenSessionsController(IAgentTokenSessionRepository repository, IAppUserRepository users, TimeProvider time) : ControllerBase
+public class AgentTokenSessionsController(
+    IAgentTokenSessionRepository repository, IAppUserRepository users, TimeProvider time, ModelPricing pricing,
+    ILogger<AgentTokenSessionsController> logger) : ControllerBase
 {
     private const string SessionOfAnotherUserMessage = "此 session 已由其他使用者回報";
 
@@ -58,6 +60,10 @@ public class AgentTokenSessionsController(IAgentTokenSessionRepository repositor
             {
                 ModelState.AddModelError($"{nameof(request.Items)}[{i}].{nameof(AgentTokenSessionItem.CacheWrite1hTokens)}", "More than the cache write tokens.");
             }
+            else if (CostOf(request.Items[i]) > ModelPricing.MaxCost)
+            {
+                ModelState.AddModelError($"{nameof(request.Items)}[{i}]", "Too many tokens: the cost is more than the Cost column holds.");
+            }
         }
 
         // SQL Server compares model ids without regard to case, so the unique key does too.
@@ -88,6 +94,7 @@ public class AgentTokenSessionsController(IAgentTokenSessionRepository repositor
             CacheWriteTokens = item.CacheWriteTokens!.Value,
             CacheWrite1hTokens = item.CacheWrite1hTokens ?? 0,
             CacheReadTokens = item.CacheReadTokens!.Value,
+            Cost = CostOf(item),
         }).ToList();
 
         if (rows.Count == 0)
@@ -95,10 +102,21 @@ public class AgentTokenSessionsController(IAgentTokenSessionRepository repositor
             return NoContent(); // nothing used: keep what was stored
         }
 
+        // Stored without a cost: add the model to the ModelPricing settings.
+        foreach (var model in rows.Where(r => r.Cost is null).Select(r => r.Model).Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            logger.LogWarning("No price for model {Model} in the ModelPricing settings; session {SessionId} is stored without a cost.", model, sessionId);
+        }
+
         return await repository.ReplaceSessionAsync(sessionId, user!.UserId, rows)
             ? NoContent()
             : Conflict(new { message = SessionOfAnotherUserMessage });
     }
+
+    /// <summary>USD, from the plain input tokens (TokensIn also counts the cache tokens); null for a model with no price.</summary>
+    private decimal? CostOf(AgentTokenSessionItem item) =>
+        pricing.Cost(item.Model, item.InputTokens!.Value, item.OutputTokens!.Value,
+            item.CacheWriteTokens!.Value, item.CacheWrite1hTokens ?? 0, item.CacheReadTokens!.Value);
 
     /// <summary>Every input token: plain input + cache write + cache read. False: more than a bigint holds.</summary>
     private static bool TryTotalInput(AgentTokenSessionItem item, out long total)

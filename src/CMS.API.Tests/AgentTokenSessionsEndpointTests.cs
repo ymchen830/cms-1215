@@ -58,7 +58,6 @@ public sealed class AgentTokenSessionsEndpointTests : IDisposable
                 ("session-1", ActiveUser, new DateOnly(2026, 12, 2), "cms-1215", "claude-opus-5-5", 20L, 6L, 7L, 8L),
             ],
             rows.Select(r => (r.SessionId, r.UserId, r.UsageDate, r.Project, r.Model, r.TokensIn, r.TokensOut, r.CacheWriteTokens, r.CacheReadTokens)));
-        Assert.All(rows, r => Assert.Null(r.Cost)); // costs come with ticket #9
     }
 
     // ---------- 1-hour cache writes ----------
