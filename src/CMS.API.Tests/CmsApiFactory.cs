@@ -4,6 +4,7 @@ using CMS.API.Repositories;
 using CMS.API.Tests.Fakes;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -19,6 +20,9 @@ namespace CMS.API.Tests;
 public class CmsApiFactory : WebApplicationFactory<Program>
 {
     public const string TestUserId = "tester@example.com";
+
+    /// <summary>The X-Api-Key the agent token report endpoint accepts in tests.</summary>
+    public const string TestAgentReportApiKey = "test-agent-report-key";
 
     /// <summary>A client with no Authorization header.</summary>
     public HttpClient CreateAnonymousClient()
@@ -44,6 +48,11 @@ public class CmsApiFactory : WebApplicationFactory<Program>
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        builder.ConfigureAppConfiguration(config => config.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            [AgentReportApiKey.ConfigKey] = TestAgentReportApiKey,
+        }));
+
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<IAppRoleRepository>();
@@ -95,6 +104,9 @@ public class CmsApiFactory : WebApplicationFactory<Program>
 
             services.RemoveAll<IRowAuditRepository>();
             services.AddSingleton<IRowAuditRepository, FakeRowAuditRepository>();
+
+            services.RemoveAll<IAgentTokenSessionRepository>();
+            services.AddSingleton<IAgentTokenSessionRepository, FakeAgentTokenSessionRepository>();
         });
     }
 }

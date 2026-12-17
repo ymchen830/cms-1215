@@ -14,3 +14,19 @@ Content-Type: application/json
 
 GET {{CMS.API_HostAddress}}/api/appRoles/Admin
 Accept: application/json
+
+###
+
+# Agent token report, as the SessionEnd hook sends it. The key is AgentTokenReport:ApiKey (appsettings.Development.json).
+POST {{CMS.API_HostAddress}}/api/agent-token-sessions
+Content-Type: application/json
+X-Api-Key: dev-agent-report-key
+
+{
+  "sessionId": "demo-session-1",
+  "userId": "admin",
+  "project": "cms-1215",
+  "items": [
+    { "usageDate": "2026-12-17", "model": "claude-opus-5-5", "inputTokens": 120, "outputTokens": 3400, "cacheWriteTokens": 15000, "cacheReadTokens": 250000 }
+  ]
+}

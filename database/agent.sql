@@ -1,0 +1,30 @@
+USE [CMS]
+GO
+/*
+  Agent token usage: what each Claude Code session used, per Taipei date (UTC+8), project and model.
+  Run after auth.sql or admin.sql (needs dbo.AppUser).
+  Written by POST /api/agent-token-sessions (the SessionEnd hook); a resubmitted session replaces all of its rows.
+  TokensIn counts every input token: plain input + cache write + cache read. Cost is in USD, NULL while unpriced.
+*/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+CREATE TABLE [dbo].[AgentTokenSession](
+	[pkid] [int] IDENTITY(1,1) NOT NULL,
+	[SessionId] [nvarchar](100) NOT NULL,
+	[UserId] [nvarchar](200) NOT NULL,
+	[UsageDate] [date] NOT NULL,
+	[Project] [nvarchar](200) NOT NULL,
+	[Model] [nvarchar](100) NOT NULL,
+	[TokensIn] [bigint] NOT NULL,
+	[TokensOut] [bigint] NOT NULL,
+	[CacheWriteTokens] [bigint] NOT NULL,
+	[CacheReadTokens] [bigint] NOT NULL,
+	[Cost] [decimal](18, 6) NULL,
+	[ReportedTime] [datetime] NOT NULL CONSTRAINT [DF_AgentTokenSession_ReportedTime] DEFAULT (GETDATE()),
+ CONSTRAINT [PK_AgentTokenSession] PRIMARY KEY CLUSTERED ([pkid] ASC),
+ CONSTRAINT [UQ_AgentTokenSession] UNIQUE NONCLUSTERED ([SessionId] ASC, [UsageDate] ASC, [Project] ASC, [Model] ASC),
+ CONSTRAINT [FK_AgentTokenSession_AppUser] FOREIGN KEY ([UserId]) REFERENCES [dbo].[AppUser] ([UserId])
+) ON [PRIMARY]
+GO

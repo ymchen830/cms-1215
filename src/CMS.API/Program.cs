@@ -32,6 +32,17 @@ builder.Services.AddSwaggerGen(options =>
     };
     options.AddSecurityDefinition("Bearer", bearer);
     options.AddSecurityRequirement(new OpenApiSecurityRequirement { [bearer] = [] });
+
+    // The agent token report endpoint takes the shared key (AgentTokenReport:ApiKey) instead of a JWT.
+    var apiKey = new OpenApiSecurityScheme
+    {
+        Name = AgentReportApiKey.HeaderName,
+        Type = SecuritySchemeType.ApiKey,
+        In = ParameterLocation.Header,
+        Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "ApiKey" },
+    };
+    options.AddSecurityDefinition("ApiKey", apiKey);
+    options.AddSecurityRequirement(new OpenApiSecurityRequirement { [apiKey] = [] });
 });
 
 // JWT bearer authentication; the signing key comes from SysConfig 'appConfig'.symmetricSecurityKey.
@@ -48,6 +59,7 @@ builder.Services.AddCors(options =>
 });
 
 builder.Services.AddSingleton<IDbConnectionFactory, SqlConnectionFactory>();
+builder.Services.AddSingleton(TimeProvider.System);
 
 // Row audit: reads the signed-in user from the current request's JWT, so it needs IHttpContextAccessor.
 builder.Services.AddHttpContextAccessor();
@@ -70,6 +82,7 @@ builder.Services.AddScoped<IMenuItemRepository, MenuItemRepository>();
 builder.Services.AddScoped<IAppRoleMenuItemRepository, AppRoleMenuItemRepository>();
 builder.Services.AddScoped<IAuthRepository, AuthRepository>();
 builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
+builder.Services.AddScoped<IAgentTokenSessionRepository, AgentTokenSessionRepository>();
 
 var app = builder.Build();
 

@@ -1,0 +1,81 @@
+using CMS.API.Infrastructure;
+using CMS.API.Models;
+using CMS.API.Repositories;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace CMS.API.Controllers;
+
+/// <summary>Token usage reports from the Claude Code SessionEnd hook. Signed by the shared API key instead of a JWT.</summary>
+[ApiController]
+[Route("api/agent-token-sessions")]
+[Produces("application/json")]
+[AllowAnonymous] // no JWT: the hook cannot sign in
+[AgentReportApiKey]
+public class AgentTokenSessionsController(IAgentTokenSessionRepository repository, IAppUserRepository users, TimeProvider time) : ControllerBase
+{
+    private const string SessionOfAnotherUserMessage = "此 session 已由其他使用者回報";
+
+    /// <summary>Store a session's usage, replacing whatever was stored for the same session before.</summary>
+    [HttpPost]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> Submit([FromBody] AgentTokenSessionRequest request)
+    {
+        var user = await users.GetByIdAsync(request.UserId);
+        if (user is null || !user.IsActive)
+        {
+            ModelState.AddModelError(nameof(request.UserId), $"Unknown or inactive user: {request.UserId}");
+        }
+
+        // A later date means a wrong clock on the developer's machine. No earliest date: a resumed session can be old.
+        var today = TaipeiTime.Today(time);
+        for (var i = 0; i < request.Items!.Count; i++)
+        {
+            if (request.Items[i].UsageDate > today)
+            {
+                ModelState.AddModelError($"{nameof(request.Items)}[{i}].{nameof(AgentTokenSessionItem.UsageDate)}", $"Later than today in Taipei ({today:yyyy-MM-dd}).");
+            }
+        }
+
+        // SQL Server compares model ids without regard to case, so the unique key does too.
+        var repeated = request.Items!.GroupBy(i => (i.UsageDate, i.Model.Trim().ToUpperInvariant())).Any(g => g.Count() > 1);
+        if (repeated)
+        {
+            ModelState.AddModelError(nameof(request.Items), "Each date and model may appear only once.");
+        }
+
+        if (!ModelState.IsValid)
+        {
+            return ValidationProblem(ModelState);
+        }
+
+        var sessionId = request.SessionId.Trim();
+
+        var rows = request.Items!
+            .Where(item => item.InputTokens > 0 || item.OutputTokens > 0 || item.CacheWriteTokens > 0 || item.CacheReadTokens > 0)
+            .Select(item => new AgentTokenSession
+        {
+            SessionId = sessionId,
+            UserId = user!.UserId, // as dbo.AppUser has it
+            UsageDate = item.UsageDate!.Value,
+            Project = request.Project.Trim(),
+            Model = item.Model.Trim(),
+            TokensIn = item.InputTokens!.Value + item.CacheWriteTokens!.Value + item.CacheReadTokens!.Value,
+            TokensOut = item.OutputTokens!.Value,
+            CacheWriteTokens = item.CacheWriteTokens.Value,
+            CacheReadTokens = item.CacheReadTokens.Value,
+        }).ToList();
+
+        if (rows.Count == 0)
+        {
+            return NoContent(); // nothing used: keep what was stored
+        }
+
+        return await repository.ReplaceSessionAsync(sessionId, user!.UserId, rows)
+            ? NoContent()
+            : Conflict(new { message = SessionOfAnotherUserMessage });
+    }
+}
