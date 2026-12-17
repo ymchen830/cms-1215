@@ -50,6 +50,10 @@ public class AgentTokenSessionItem
     [Range(0, long.MaxValue)]
     public long? CacheWriteTokens { get; set; }
 
+    /// <summary>Optional, 0 when left out: the part of CacheWriteTokens written to the 1-hour cache, 0..CacheWriteTokens.</summary>
+    [Range(0, long.MaxValue)]
+    public long? CacheWrite1hTokens { get; set; }
+
     [Required]
     [Range(0, long.MaxValue)]
     public long? CacheReadTokens { get; set; }

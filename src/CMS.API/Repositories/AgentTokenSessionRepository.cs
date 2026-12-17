@@ -22,9 +22,9 @@ public class AgentTokenSessionRepository(IDbConnectionFactory connectionFactory)
         const string deleteSql = "DELETE FROM dbo.AgentTokenSession WHERE SessionId = @SessionId;";
         const string insertSql = """
             INSERT INTO dbo.AgentTokenSession
-                (SessionId, UserId, UsageDate, Project, Model, TokensIn, TokensOut, CacheWriteTokens, CacheReadTokens, Cost)
+                (SessionId, UserId, UsageDate, Project, Model, TokensIn, TokensOut, CacheWriteTokens, CacheWrite1hTokens, CacheReadTokens, Cost)
             VALUES
-                (@SessionId, @UserId, @UsageDate, @Project, @Model, @TokensIn, @TokensOut, @CacheWriteTokens, @CacheReadTokens, @Cost);
+                (@SessionId, @UserId, @UsageDate, @Project, @Model, @TokensIn, @TokensOut, @CacheWriteTokens, @CacheWrite1hTokens, @CacheReadTokens, @Cost);
             """;
 
         using var connection = connectionFactory.CreateConnection();

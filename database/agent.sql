@@ -5,6 +5,7 @@ GO
   Run after auth.sql or admin.sql (needs dbo.AppUser).
   Written by POST /api/agent-token-sessions (the SessionEnd hook); a resubmitted session replaces all of its rows.
   TokensIn counts every input token: plain input + cache write + cache read. Cost is in USD, NULL while unpriced.
+  CacheWrite1hTokens is the part of CacheWriteTokens written to the 1-hour cache; the rest went to the 5-minute one.
 */
 SET ANSI_NULLS ON
 GO
@@ -20,6 +21,7 @@ CREATE TABLE [dbo].[AgentTokenSession](
 	[TokensIn] [bigint] NOT NULL,
 	[TokensOut] [bigint] NOT NULL,
 	[CacheWriteTokens] [bigint] NOT NULL,
+	[CacheWrite1hTokens] [bigint] NOT NULL CONSTRAINT [DF_AgentTokenSession_CacheWrite1hTokens] DEFAULT (0),
 	[CacheReadTokens] [bigint] NOT NULL,
 	[Cost] [decimal](18, 6) NULL,
 	[ReportedTime] [datetime] NOT NULL CONSTRAINT [DF_AgentTokenSession_ReportedTime] DEFAULT (GETDATE()),
@@ -27,4 +29,12 @@ CREATE TABLE [dbo].[AgentTokenSession](
  CONSTRAINT [UQ_AgentTokenSession] UNIQUE NONCLUSTERED ([SessionId] ASC, [UsageDate] ASC, [Project] ASC, [Model] ASC),
  CONSTRAINT [FK_AgentTokenSession_AppUser] FOREIGN KEY ([UserId]) REFERENCES [dbo].[AppUser] ([UserId])
 ) ON [PRIMARY]
+GO
+
+/*
+  Upgrade: a database that ran this script before CacheWrite1hTokens existed gets the column here (existing rows: 0).
+*/
+IF COL_LENGTH(N'dbo.AgentTokenSession', N'CacheWrite1hTokens') IS NULL
+	ALTER TABLE [dbo].[AgentTokenSession] ADD
+		[CacheWrite1hTokens] [bigint] NOT NULL CONSTRAINT [DF_AgentTokenSession_CacheWrite1hTokens] DEFAULT (0)
 GO

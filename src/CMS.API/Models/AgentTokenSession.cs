@@ -15,6 +15,9 @@ public class AgentTokenSession
     public long TokensIn { get; set; }
     public long TokensOut { get; set; }
     public long CacheWriteTokens { get; set; }
+
+    /// <summary>The part of CacheWriteTokens written to the 1-hour cache (priced apart from the 5-minute one).</summary>
+    public long CacheWrite1hTokens { get; set; }
     public long CacheReadTokens { get; set; }
 
     /// <summary>USD; null while the price of the model is unknown.</summary>

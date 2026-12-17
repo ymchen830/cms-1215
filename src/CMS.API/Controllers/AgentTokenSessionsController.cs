@@ -52,6 +52,12 @@ public class AgentTokenSessionsController(IAgentTokenSessionRepository repositor
             {
                 ModelState.AddModelError($"{nameof(request.Items)}[{i}].{nameof(AgentTokenSessionItem.UsageDate)}", $"Later than today in Taipei ({today:yyyy-MM-dd}).");
             }
+
+            // The 1-hour cache writes are part of CacheWriteTokens, so they never add tokens of their own.
+            if (request.Items[i].CacheWrite1hTokens > request.Items[i].CacheWriteTokens)
+            {
+                ModelState.AddModelError($"{nameof(request.Items)}[{i}].{nameof(AgentTokenSessionItem.CacheWrite1hTokens)}", "More than the cache write tokens.");
+            }
         }
 
         // SQL Server compares model ids without regard to case, so the unique key does too.
@@ -80,6 +86,7 @@ public class AgentTokenSessionsController(IAgentTokenSessionRepository repositor
             TokensIn = TryTotalInput(item, out var tokensIn) ? tokensIn : throw new UnreachableException(),
             TokensOut = item.OutputTokens!.Value,
             CacheWriteTokens = item.CacheWriteTokens!.Value,
+            CacheWrite1hTokens = item.CacheWrite1hTokens ?? 0,
             CacheReadTokens = item.CacheReadTokens!.Value,
         }).ToList();
 
