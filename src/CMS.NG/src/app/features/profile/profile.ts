@@ -10,12 +10,15 @@ import { isServerError } from '../../core/http/server-error';
 import { UserProfile } from '../../core/auth/auth.model';
 import { AuthService } from '../../core/auth/auth.service';
 import {
-  PASSWORD_COMPLEXITY_MESSAGE,
-  passwordComplexityValidator,
-  passwordsMatchValidator,
-} from './password-policy';
+  NEW_PASSWORD_GROUP_OPTIONS,
+  NewPasswordField,
+  newPasswordControls,
+  showControlError,
+  showPasswordMismatch,
+} from '../../core/password/new-password-form';
+import { PASSWORD_COMPLEXITY_MESSAGE } from '../../core/password/password-policy';
 
-type PasswordField = 'currentPassword' | 'newPassword' | 'confirmNewPassword';
+type PasswordField = 'currentPassword' | NewPasswordField;
 
 /** Messages for the API's 400 { code } on change-password. */
 const PASSWORD_ERRORS: Record<string, string> = {
@@ -61,10 +64,9 @@ export class Profile implements OnInit {
   readonly passwordForm = this.fb.nonNullable.group(
     {
       currentPassword: ['', [Validators.required]],
-      newPassword: ['', [Validators.required, passwordComplexityValidator]],
-      confirmNewPassword: ['', [Validators.required]],
+      ...newPasswordControls(),
     },
-    { validators: passwordsMatchValidator },
+    NEW_PASSWORD_GROUP_OPTIONS,
   );
 
   ngOnInit(): void {
@@ -87,14 +89,11 @@ export class Profile implements OnInit {
   }
 
   showPasswordError(name: PasswordField, error: string): boolean {
-    const control = this.passwordForm.controls[name];
-    return control.hasError(error) && (control.touched || control.dirty);
+    return showControlError(this.passwordForm.controls[name], error);
   }
 
-  /** New / confirm differ, shown once the confirm field has been touched. */
   showMismatch(): boolean {
-    const confirm = this.passwordForm.controls.confirmNewPassword;
-    return this.passwordForm.hasError('mismatch') && (confirm.touched || confirm.dirty);
+    return showPasswordMismatch(this.passwordForm);
   }
 
   changePassword(): void {

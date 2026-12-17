@@ -1,11 +1,11 @@
-/** Body of POST /api/Auth/login. */
+/** Body of POST /api/auth/login. */
 export interface LoginRequest {
   userId: string;
   password: string;
 }
 
 /**
- * Body of a 200 from POST /api/Auth/login. When mustChangePassword is true the user still has the system
+ * Body of a 200 from POST /api/auth/login. When mustChangePassword is true the user still has the system
  * default password: no accessToken is issued and nothing is stored, the Login page asks for a new password.
  */
 export interface LoginResponse {
@@ -22,19 +22,19 @@ export interface AuthProfile {
   accessToken: string;
 }
 
-/** The signed-in user's own profile from GET/PUT /api/Auth/profile (roles come from the database). */
+/** The signed-in user's own profile from GET/PUT /api/auth/profile (roles come from the database). */
 export interface UserProfile {
   userId: string;
   userName: string;
   roleIds: string[];
 }
 
-/** Body of PUT /api/Auth/profile. Only UserName can change; the API takes the UserId from the token. */
+/** Body of PUT /api/auth/profile. Only UserName can change; the API takes the UserId from the token. */
 export interface UpdateProfileRequest {
   userName: string;
 }
 
-/** Body of POST /api/Auth/change-password (plain text over HTTPS; the API hashes it, no hash is ever sent). */
+/** Body of POST /api/auth/change-password (plain text over HTTPS; the API hashes it, no hash is ever sent). */
 export interface ChangePasswordRequest {
   currentPassword: string;
   newPassword: string;

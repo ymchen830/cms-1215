@@ -6,15 +6,18 @@ import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { PasswordModule } from 'primeng/password';
+import { LoginRequest } from '../../core/auth/auth.model';
 import { AuthService } from '../../core/auth/auth.service';
 import {
-  PASSWORD_COMPLEXITY_MESSAGE,
-  passwordComplexityValidator,
-  passwordsMatchValidator,
-} from '../profile/password-policy';
+  NEW_PASSWORD_GROUP_OPTIONS,
+  NewPasswordField,
+  newPasswordControls,
+  showControlError,
+  showPasswordMismatch,
+} from '../../core/password/new-password-form';
+import { PASSWORD_COMPLEXITY_MESSAGE } from '../../core/password/password-policy';
 
 type LoginStep = 'login' | 'changePassword';
-type NewPasswordField = 'newPassword' | 'confirmNewPassword';
 
 /**
  * 登入. Step 1 asks for 帳號 / 密碼. When the API answers mustChangePassword (the user still has the system
@@ -42,19 +45,13 @@ export class Login implements OnInit {
     password: ['', [Validators.required]],
   });
 
-  readonly passwordForm = this.fb.nonNullable.group(
-    {
-      newPassword: ['', [Validators.required, passwordComplexityValidator]],
-      confirmNewPassword: ['', [Validators.required]],
-    },
-    { validators: passwordsMatchValidator },
-  );
+  readonly passwordForm = this.fb.nonNullable.group(newPasswordControls(), NEW_PASSWORD_GROUP_OPTIONS);
 
   /**
    * UserId and the password just typed, needed to submit the change in step 2. Kept only in this
    * component's memory: never in the URL or in storage.
    */
-  private pendingCredentials: { userId: string; password: string } | null = null;
+  private pendingCredentials: LoginRequest | null = null;
 
   ngOnInit(): void {
     if (this.auth.hasValidToken()) {
@@ -63,19 +60,15 @@ export class Login implements OnInit {
   }
 
   showError(name: 'userId' | 'password'): boolean {
-    const control = this.form.controls[name];
-    return control.hasError('required') && (control.touched || control.dirty);
+    return showControlError(this.form.controls[name], 'required');
   }
 
   showPasswordError(name: NewPasswordField, error: string): boolean {
-    const control = this.passwordForm.controls[name];
-    return control.hasError(error) && (control.touched || control.dirty);
+    return showControlError(this.passwordForm.controls[name], error);
   }
 
-  /** New / confirm differ, shown once the confirm field has been touched. */
   showMismatch(): boolean {
-    const confirm = this.passwordForm.controls.confirmNewPassword;
-    return this.passwordForm.hasError('mismatch') && (confirm.touched || confirm.dirty);
+    return showPasswordMismatch(this.passwordForm);
   }
 
   submit(): void {

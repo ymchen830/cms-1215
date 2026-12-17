@@ -62,6 +62,23 @@ describe('AuthService', () => {
     expect(auth.getToken()).toBeNull();
   });
 
+  it('login() errors when the API answers mustChangePassword: false without an accessToken', () => {
+    const auth = create();
+    let error: unknown;
+    let succeeded = false;
+
+    auth.login({ userId: 'alice@example.com', password: 'pw' }).subscribe({
+      next: () => (succeeded = true),
+      error: (e) => (error = e),
+    });
+    http.expectOne(LOGIN_URL).flush({ userId: 'alice@example.com', userName: 'Alice Chen', mustChangePassword: false });
+
+    expect(succeeded).toBeFalse();
+    expect(error).toBeDefined();
+    expect(sessionStorage.length).toBe(0);
+    expect(auth.isLoggedIn()).toBeFalse();
+  });
+
   it('a failed login stores nothing', () => {
     const auth = create();
 
