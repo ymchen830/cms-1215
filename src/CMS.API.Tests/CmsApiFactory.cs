@@ -107,6 +107,9 @@ public class CmsApiFactory : WebApplicationFactory<Program>
 
             services.RemoveAll<IAgentTokenSessionRepository>();
             services.AddSingleton<IAgentTokenSessionRepository, FakeAgentTokenSessionRepository>();
+
+            services.RemoveAll<IAgentTokenDailyRepository>();
+            services.AddSingleton<IAgentTokenDailyRepository, FakeAgentTokenDailyRepository>();
         });
     }
 }

@@ -19,6 +19,14 @@ Accept: application/json
 
 ###
 
+# Admin daily usage report (vw_AgentTokenDaily). Needs an Admin Bearer token.
+POST {{CMS.API_HostAddress}}/api/agent-token-daily/query
+Content-Type: application/json
+
+{ "usageDateFrom": "2026-12-01", "project": "cms" }
+
+###
+
 # Agent token report, as the SessionEnd hook sends it. userId must be an active AppUser.
 # cacheWrite1hTokens is optional (0 when left out) and is the 1-hour part of cacheWriteTokens.
 POST {{CMS.API_HostAddress}}/api/agent-token-sessions
