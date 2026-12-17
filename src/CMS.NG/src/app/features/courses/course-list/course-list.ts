@@ -330,15 +330,15 @@ export class CourseList implements OnInit {
   }
 
   add(): void {
-    this.router.navigate(['/courses', 'new']);
+    void this.router.navigate(['/courses', 'new']);
   }
 
   view(course: Course): void {
-    this.router.navigate(['/courses', course.pkid]);
+    void this.router.navigate(['/courses', course.pkid]);
   }
 
   edit(course: Course): void {
-    this.router.navigate(['/courses', course.pkid, 'edit']);
+    void this.router.navigate(['/courses', course.pkid, 'edit']);
   }
 
   confirmDelete(course: Course): void {

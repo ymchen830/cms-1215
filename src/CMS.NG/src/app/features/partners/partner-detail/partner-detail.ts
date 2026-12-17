@@ -35,13 +35,13 @@ export class PartnerDetail implements OnInit {
   }
 
   back(): void {
-    this.router.navigate(['/partners']);
+    void this.router.navigate(['/partners']);
   }
 
   edit(): void {
     const partner = this.partner();
     if (partner) {
-      this.router.navigate(['/partners', partner.pkid, 'edit']);
+      void this.router.navigate(['/partners', partner.pkid, 'edit']);
     }
   }
 }

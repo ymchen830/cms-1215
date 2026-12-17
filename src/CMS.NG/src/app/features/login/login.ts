@@ -55,7 +55,7 @@ export class Login implements OnInit {
 
   ngOnInit(): void {
     if (this.auth.hasValidToken()) {
-      this.router.navigateByUrl(this.returnUrl());
+      void this.router.navigateByUrl(this.returnUrl());
     }
   }
 
@@ -89,7 +89,7 @@ export class Login implements OnInit {
           this.step.set('changePassword');
           return;
         }
-        this.router.navigateByUrl(this.returnUrl());
+        void this.router.navigateByUrl(this.returnUrl());
       },
       error: (err: HttpErrorResponse) => {
         this.submitting.set(false);
@@ -115,7 +115,7 @@ export class Login implements OnInit {
       next: () => {
         this.submitting.set(false);
         this.pendingCredentials = null;
-        this.router.navigateByUrl(this.returnUrl());
+        void this.router.navigateByUrl(this.returnUrl());
       },
       error: (err: HttpErrorResponse) => {
         this.submitting.set(false);

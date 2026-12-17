@@ -107,7 +107,7 @@ export class PublishStatusForm implements OnInit {
       next: (status) => {
         this.saving.set(false);
         this.messages.add({ severity: 'success', summary: '儲存成功', detail: `發布狀態 ${status.pkid} 已儲存` });
-        this.router.navigate(['/publish-statuses', status.pkid]);
+        void this.router.navigate(['/publish-statuses', status.pkid]);
       },
       error: (err: HttpErrorResponse) => {
         this.saving.set(false);
@@ -123,7 +123,7 @@ export class PublishStatusForm implements OnInit {
   }
 
   cancel(): void {
-    this.router.navigate(this.isEdit ? ['/publish-statuses', this.editId] : ['/publish-statuses']);
+    void this.router.navigate(this.isEdit ? ['/publish-statuses', this.editId] : ['/publish-statuses']);
   }
 
   private errorDetail(err: HttpErrorResponse): string {

@@ -40,7 +40,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       if (!isAnonymous && error instanceof HttpErrorResponse && error.status === 401) {
         auth.clearSession();
         const returnUrl = router.url;
-        router.navigate(['/login'], {
+        void router.navigate(['/login'], {
           queryParams: returnUrl && !returnUrl.startsWith('/login') ? { returnUrl } : undefined,
         });
       }

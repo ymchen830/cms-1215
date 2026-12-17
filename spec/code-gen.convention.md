@@ -29,6 +29,7 @@
   ### List page
   - Session storage keys: `{table}-list-filters`, `{table}-list-sort`, `{table}-list-page`
   - Sortable/paginated `p-table`; filter drawer (`p-drawer`)
+  - Fire-and-forget navigation is written `void this.router.navigate(...)` (the returned Promise is deliberately not awaited; SonarQube S9383)
   - Every header cell is `<th scope="col">` (accessibility; SonarQube Web:TableHeaderHasIdOrScopeCheck)
   - `p-select` in drawer: always `appendTo="body"`; mapped `{ pkid, label }[]` getter; `[filter]="true"` for 10+ options
   - `p-select` / `p-multiselect` with 100+ items: add `[virtualScroll]="true" [virtualScrollItemSize]="43"`

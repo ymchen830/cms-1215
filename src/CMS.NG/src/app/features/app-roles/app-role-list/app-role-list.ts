@@ -125,15 +125,15 @@ export class AppRoleList implements OnInit {
   }
 
   add(): void {
-    this.router.navigate(['/app-roles', 'new']);
+    void this.router.navigate(['/app-roles', 'new']);
   }
 
   view(role: AppRole): void {
-    this.router.navigate(['/app-roles', role.roleId]);
+    void this.router.navigate(['/app-roles', role.roleId]);
   }
 
   edit(role: AppRole): void {
-    this.router.navigate(['/app-roles', role.roleId, 'edit']);
+    void this.router.navigate(['/app-roles', role.roleId, 'edit']);
   }
 
   private afterFilterChange(): void {

@@ -115,7 +115,7 @@ export class PartnerForm implements OnInit {
       next: (partner) => {
         this.saving.set(false);
         this.messages.add({ severity: 'success', summary: '儲存成功', detail: `合作廠商 ${partner.pkid} 已儲存` });
-        this.router.navigate(['/partners', partner.pkid]);
+        void this.router.navigate(['/partners', partner.pkid]);
       },
       error: (err: HttpErrorResponse) => {
         this.saving.set(false);
@@ -127,7 +127,7 @@ export class PartnerForm implements OnInit {
   }
 
   cancel(): void {
-    this.router.navigate(this.isEdit ? ['/partners', this.editId] : ['/partners']);
+    void this.router.navigate(this.isEdit ? ['/partners', this.editId] : ['/partners']);
   }
 
   private errorDetail(err: HttpErrorResponse): string {

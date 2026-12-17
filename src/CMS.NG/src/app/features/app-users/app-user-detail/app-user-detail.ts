@@ -49,13 +49,13 @@ export class AppUserDetail implements OnInit {
   }
 
   back(): void {
-    this.router.navigate(['/app-users']);
+    void this.router.navigate(['/app-users']);
   }
 
   edit(): void {
     const user = this.user();
     if (user) {
-      this.router.navigate(['/app-users', user.userId, 'edit']);
+      void this.router.navigate(['/app-users', user.userId, 'edit']);
     }
   }
 

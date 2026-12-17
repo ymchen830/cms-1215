@@ -26,7 +26,7 @@ export class App {
 
   protected logout(): void {
     this.auth.clearSession();
-    this.router.navigate(['/login']);
+    void this.router.navigate(['/login']);
   }
 
   protected toggleSidebar(): void {

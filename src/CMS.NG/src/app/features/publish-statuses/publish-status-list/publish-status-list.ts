@@ -139,15 +139,15 @@ export class PublishStatusList implements OnInit {
   }
 
   add(): void {
-    this.router.navigate(['/publish-statuses', 'new']);
+    void this.router.navigate(['/publish-statuses', 'new']);
   }
 
   view(status: PublishStatus): void {
-    this.router.navigate(['/publish-statuses', status.pkid]);
+    void this.router.navigate(['/publish-statuses', status.pkid]);
   }
 
   edit(status: PublishStatus): void {
-    this.router.navigate(['/publish-statuses', status.pkid, 'edit']);
+    void this.router.navigate(['/publish-statuses', status.pkid, 'edit']);
   }
 
   confirmDelete(status: PublishStatus): void {

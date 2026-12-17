@@ -64,13 +64,13 @@ export class CourseDetail implements OnInit {
   }
 
   back(): void {
-    this.router.navigate(['/courses']);
+    void this.router.navigate(['/courses']);
   }
 
   edit(): void {
     const course = this.course();
     if (course) {
-      this.router.navigate(['/courses', course.pkid, 'edit']);
+      void this.router.navigate(['/courses', course.pkid, 'edit']);
     }
   }
 }

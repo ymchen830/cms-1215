@@ -35,13 +35,13 @@ export class CourseGroupDetail implements OnInit {
   }
 
   back(): void {
-    this.router.navigate(['/course-groups']);
+    void this.router.navigate(['/course-groups']);
   }
 
   edit(): void {
     const courseGroup = this.courseGroup();
     if (courseGroup) {
-      this.router.navigate(['/course-groups', courseGroup.pkid, 'edit']);
+      void this.router.navigate(['/course-groups', courseGroup.pkid, 'edit']);
     }
   }
 }
