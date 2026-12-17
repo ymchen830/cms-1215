@@ -82,14 +82,14 @@ public class MenuGroupRepository(IDbConnectionFactory connectionFactory, IRowAud
 
         using var connection = connectionFactory.CreateConnection();
         using var transaction = await connection.OpenTransactionAsync();
-        var before = await GetByIdAsync(connection, transaction, request.Pkid);
+        var before = await GetByIdAsync(connection, transaction, request.Pkid.GetValueOrDefault());
         if (before is null)
         {
             return MenuWriteResult.NotFound;
         }
 
         var updated = await connection.ExecuteAsync(sql, Normalize(request), transaction);
-        var after = await GetByIdAsync(connection, transaction, request.Pkid);
+        var after = await GetByIdAsync(connection, transaction, request.Pkid.GetValueOrDefault());
         if (updated == 0 || after is null)
         {
             // Disposing the uncommitted transaction rolls it back.
@@ -152,7 +152,7 @@ public class MenuGroupRepository(IDbConnectionFactory connectionFactory, IRowAud
 
     private static object Normalize(MenuGroupRequest r) => new
     {
-        r.Pkid,
+        Pkid = r.Pkid.GetValueOrDefault(),
         LabelEn = r.LabelEn.Trim(),
         LabelZh = r.LabelZh.Trim(),
         r.Icon,

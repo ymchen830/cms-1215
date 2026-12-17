@@ -58,7 +58,7 @@ public class MenuItemsController(IMenuItemRepository repository, IMenuGroupRepos
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<MenuItem>> Update([FromBody] MenuItemRequest request)
     {
-        var before = await repository.GetByIdAsync(request.Pkid);
+        var before = await repository.GetByIdAsync(request.Pkid.GetValueOrDefault());
         if (before is null)
         {
             return NotFound();
@@ -71,7 +71,7 @@ public class MenuItemsController(IMenuItemRepository repository, IMenuGroupRepos
         }
 
         return result == MenuItemWriteResult.Done
-            ? Ok(await repository.GetByIdAsync(request.Pkid))
+            ? Ok(await repository.GetByIdAsync(request.Pkid.GetValueOrDefault()))
             : Refusal(result, request);
     }
 

@@ -7,7 +7,8 @@ namespace CMS.API.Models;
 /// </summary>
 public class CourseRequest
 {
-    public int Pkid { get; set; }
+    /// <summary>Optional: ignored on create; on update a missing pkid is 0, which matches no row.</summary>
+    public int? Pkid { get; set; }
 
     [Required]
     [StringLength(200)]
@@ -28,7 +29,9 @@ public class CourseRequest
     [StringLength(100)]
     public string FriendlyUrl { get; set; } = string.Empty;
 
-    public int DisplayOrder { get; set; }
+    /// <summary>Nullable so that leaving it out is reported as missing, not saved as 0.</summary>
+    [Required]
+    public int? DisplayOrder { get; set; }
 
     [Required]
     public short? PartnerPkid { get; set; }
@@ -76,5 +79,7 @@ public class CourseRequest
     [StringLength(4000)]
     public string? OtherInfo { get; set; }
 
-    public bool CanRepeat { get; set; }
+    /// <summary>Nullable so that leaving it out is reported as missing, not saved as false.</summary>
+    [Required]
+    public bool? CanRepeat { get; set; }
 }

@@ -51,7 +51,7 @@ public class CourseGroupsController(ICourseGroupRepository repository) : Control
             return NotFound();
         }
 
-        return Ok(await repository.GetByIdAsync(request.Pkid));
+        return Ok(await repository.GetByIdAsync(request.Pkid.GetValueOrDefault()));
     }
 
     /// <summary>Delete a course group. Rejected while courses or partner course groups still reference it.</summary>

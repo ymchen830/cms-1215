@@ -9,7 +9,8 @@ namespace CMS.API.Models;
 /// </summary>
 public class MenuItemRequest
 {
-    public int Pkid { get; set; }
+    /// <summary>Optional: ignored on create; on update a missing pkid is 0, which matches no row.</summary>
+    public int? Pkid { get; set; }
 
     /// <summary>Nullable so that leaving it out is reported as missing, not as an unknown group 0.</summary>
     [Required]

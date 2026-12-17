@@ -68,12 +68,12 @@ public class FeaturedPromoItemsController(
             return ValidationProblem(ModelState);
         }
 
-        if (await repository.GetByIdAsync(request.Pkid) is null)
+        if (await repository.GetByIdAsync(request.Pkid.GetValueOrDefault()) is null)
         {
             return NotFound();
         }
 
-        if (await FindSlotConflictAsync(request, ownPkid: request.Pkid) is { } conflict)
+        if (await FindSlotConflictAsync(request, ownPkid: request.Pkid.GetValueOrDefault()) is { } conflict)
         {
             return conflict;
         }
@@ -83,7 +83,7 @@ public class FeaturedPromoItemsController(
             return NotFound();
         }
 
-        return Ok(await repository.GetByIdAsync(request.Pkid));
+        return Ok(await repository.GetByIdAsync(request.Pkid.GetValueOrDefault()));
     }
 
     /// <summary>Move the item one slot up (e.g. 2 -> 1), swapping with the item already there.</summary>

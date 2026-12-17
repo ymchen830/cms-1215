@@ -51,7 +51,7 @@ public class PartnersController(IPartnerRepository repository) : ControllerBase
             return NotFound();
         }
 
-        return Ok(await repository.GetByIdAsync(request.Pkid));
+        return Ok(await repository.GetByIdAsync(request.Pkid.GetValueOrDefault()));
     }
 
     /// <summary>Delete a partner. Rejected while courses, certifications or course groups still reference it.</summary>

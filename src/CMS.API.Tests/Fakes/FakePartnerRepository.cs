@@ -72,7 +72,7 @@ public class FakePartnerRepository : IPartnerRepository
         partner.AppKey = request.AppKey;
         partner.NameOnPartnerMenu = request.NameOnPartnerMenu;
         partner.NameOnCourseDetailPage = request.NameOnCourseDetailPage;
-        partner.DisplayOrder = request.DisplayOrder;
+        partner.DisplayOrder = request.DisplayOrder.GetValueOrDefault();
         partner.ImageFilename = string.IsNullOrWhiteSpace(request.ImageFilename) ? null : request.ImageFilename.Trim();
     }
 }

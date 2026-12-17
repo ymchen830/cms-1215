@@ -119,13 +119,13 @@ public class FeaturedPromoItemRepository(IDbConnectionFactory connectionFactory,
 
         using var connection = connectionFactory.CreateConnection();
         using var transaction = await connection.OpenTransactionAsync();
-        var before = await GetByIdAsync(connection, request.Pkid, transaction);
+        var before = await GetByIdAsync(connection, request.Pkid.GetValueOrDefault(), transaction);
         if (before is null || await connection.ExecuteAsync(sql, Normalize(request), transaction) == 0)
         {
             return false; // disposing the uncommitted transaction rolls it back
         }
 
-        var after = (await GetByIdAsync(connection, request.Pkid, transaction))!;
+        var after = (await GetByIdAsync(connection, request.Pkid.GetValueOrDefault(), transaction))!;
         await audit.LogUpdateAsync(transaction, TableName, before, after);
         transaction.Commit();
         return true;
@@ -216,7 +216,7 @@ public class FeaturedPromoItemRepository(IDbConnectionFactory connectionFactory,
 
     private static object Normalize(FeaturedPromoItemRequest r) => new
     {
-        r.Pkid,
+        Pkid = r.Pkid.GetValueOrDefault(),
         r.ScheduleOn,
         r.TrainingCenterPkid,
         r.Slot,

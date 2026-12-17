@@ -127,7 +127,7 @@ public class FakeCourseRepository : ICourseRepository
         course.CourseId = r.CourseId.Trim();
         course.ProdCourseId = r.ProdCourseId.Trim();
         course.FriendlyUrl = r.FriendlyUrl.Trim();
-        course.DisplayOrder = r.DisplayOrder;
+        course.DisplayOrder = r.DisplayOrder.GetValueOrDefault();
         course.Partner = new PartnerLookup { Pkid = r.PartnerPkid!.Value, Name = Partners[r.PartnerPkid.Value] };
         course.CourseGroup = r.CourseGroupPkid is { } g
             ? new CourseGroupLookup { Pkid = g, Description = Groups[g] }
@@ -150,6 +150,6 @@ public class FakeCourseRepository : ICourseRepository
         course.TowardCertOrExam = Blank(r.TowardCertOrExam);
         course.Note = Blank(r.Note);
         course.OtherInfo = Blank(r.OtherInfo);
-        course.CanRepeat = r.CanRepeat;
+        course.CanRepeat = r.CanRepeat.GetValueOrDefault();
     }
 }

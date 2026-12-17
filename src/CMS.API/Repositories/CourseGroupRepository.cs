@@ -76,14 +76,14 @@ public class CourseGroupRepository(IDbConnectionFactory connectionFactory, IRowA
 
         using var connection = connectionFactory.CreateConnection();
         using var transaction = await connection.OpenTransactionAsync();
-        var before = await GetByIdAsync(connection, transaction, request.Pkid);
+        var before = await GetByIdAsync(connection, transaction, request.Pkid.GetValueOrDefault());
         if (before is null
-            || await connection.ExecuteAsync(sql, new { request.Pkid, request.Description }, transaction) == 0)
+            || await connection.ExecuteAsync(sql, new { Pkid = request.Pkid.GetValueOrDefault(), request.Description }, transaction) == 0)
         {
             return false; // disposing the uncommitted transaction rolls it back
         }
 
-        var after = (await GetByIdAsync(connection, transaction, request.Pkid))!;
+        var after = (await GetByIdAsync(connection, transaction, request.Pkid.GetValueOrDefault()))!;
         await audit.LogUpdateAsync(transaction, TableName, before, after);
         transaction.Commit();
         return true;

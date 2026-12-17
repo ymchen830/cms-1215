@@ -48,7 +48,7 @@ public class MenuGroupsController(IMenuGroupRepository repository) : ControllerB
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<ActionResult<MenuGroup>> Update([FromBody] MenuGroupRequest request)
     {
-        var group = await repository.GetByIdAsync(request.Pkid);
+        var group = await repository.GetByIdAsync(request.Pkid.GetValueOrDefault());
         if (group is null)
         {
             return NotFound();
@@ -64,7 +64,7 @@ public class MenuGroupsController(IMenuGroupRepository repository) : ControllerB
         {
             MenuWriteResult.NotFound => NotFound(),
             MenuWriteResult.Conflict => Conflict(new { message = MenuEditorProtection.RefusedMessage }),
-            _ => Ok(await repository.GetByIdAsync(request.Pkid)),
+            _ => Ok(await repository.GetByIdAsync(request.Pkid.GetValueOrDefault())),
         };
     }
 

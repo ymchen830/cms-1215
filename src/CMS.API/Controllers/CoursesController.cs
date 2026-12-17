@@ -67,7 +67,7 @@ public class CoursesController(
             return NotFound();
         }
 
-        return Ok(await repository.GetByIdAsync(request.Pkid));
+        return Ok(await repository.GetByIdAsync(request.Pkid.GetValueOrDefault()));
     }
 
     /// <summary>Delete a course. Rejected while FAQs, links, hot courses, certifications or job categories reference it.</summary>

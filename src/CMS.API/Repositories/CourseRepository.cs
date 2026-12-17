@@ -157,13 +157,13 @@ public class CourseRepository(IDbConnectionFactory connectionFactory, IRowAuditW
 
         using var connection = connectionFactory.CreateConnection();
         using var transaction = await connection.OpenTransactionAsync();
-        var before = await GetByIdAsync(connection, request.Pkid, transaction);
+        var before = await GetByIdAsync(connection, request.Pkid.GetValueOrDefault(), transaction);
         if (before is null || await connection.ExecuteAsync(sql, Normalize(request), transaction) == 0)
         {
             return false; // disposing the uncommitted transaction rolls it back
         }
 
-        var after = (await GetByIdAsync(connection, request.Pkid, transaction))!;
+        var after = (await GetByIdAsync(connection, request.Pkid.GetValueOrDefault(), transaction))!;
         await audit.LogUpdateAsync(transaction, TableName, before, after);
         transaction.Commit();
         return true;
@@ -207,7 +207,7 @@ public class CourseRepository(IDbConnectionFactory connectionFactory, IRowAuditW
     /// <summary>Saves blank optional text as NULL and trims the required text.</summary>
     private static object Normalize(CourseRequest r) => new
     {
-        r.Pkid,
+        Pkid = r.Pkid.GetValueOrDefault(),
         Title = r.Title.Trim(),
         OfficialTitle = Blank(r.OfficialTitle),
         CourseId = r.CourseId.Trim(),

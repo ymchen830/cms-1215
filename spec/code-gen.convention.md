@@ -5,6 +5,7 @@
   ### Models
   - `{TABLE}.cs` — response model (with nav objects for FKs, subquery counts for n-n)
   - `{TABLE}Request.cs` — write DTO (FK pkids only; n-n as `List<int>`)
+  - Value-type properties in a Request are nullable (SonarQube S6964 under-posting): a required one is `int?`/`bool?` + `[Required]`, so a missing field is a 400 field error, not a silent 0/false; an IDENTITY `Pkid` is `int?` without `[Required]` (ignored on create), read with `.GetValueOrDefault()`
   - `{TABLE}Query.cs` — search DTO (Keyword?, FK pkids?, bool fields?, date ranges?)
 
   ### Repository

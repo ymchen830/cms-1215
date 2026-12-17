@@ -113,7 +113,7 @@ public class MenuItemRepository(IDbConnectionFactory connectionFactory, IRowAudi
         // Before the item, also when it turns out not to move: a reorder locks the group's items by pkid, so holding
         // this one while asking for the others could deadlock with it.
         var lastPlace = await LockLastPlaceAsync(connection, transaction, request);
-        var before = await GetByIdAsync(connection, transaction, request.Pkid);
+        var before = await GetByIdAsync(connection, transaction, request.Pkid.GetValueOrDefault());
         if (before is null)
         {
             return MenuItemWriteResult.NotFound;
@@ -134,7 +134,7 @@ public class MenuItemRepository(IDbConnectionFactory connectionFactory, IRowAudi
             return MenuItemWriteResult.RouteInUse; // UQ_MenuItem_Route
         }
 
-        var after = (await GetByIdAsync(connection, transaction, request.Pkid))!;
+        var after = (await GetByIdAsync(connection, transaction, request.Pkid.GetValueOrDefault()))!;
         await audit.LogUpdateAsync(transaction, TableName, AuditedColumns.Of(before), AuditedColumns.Of(after));
         transaction.Commit();
         return MenuItemWriteResult.Done;
@@ -211,7 +211,7 @@ public class MenuItemRepository(IDbConnectionFactory connectionFactory, IRowAudi
 
     private static object Normalize(MenuItemRequest r, int sortOrder) => new
     {
-        r.Pkid,
+        Pkid = r.Pkid.GetValueOrDefault(),
         MenuGroupPkid = r.MenuGroupPkid!.Value, // [Required]: the API has already refused null
         LabelEn = r.LabelEn.Trim(),
         LabelZh = r.LabelZh.Trim(),

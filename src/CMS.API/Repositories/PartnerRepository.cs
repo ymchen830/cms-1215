@@ -93,13 +93,13 @@ public class PartnerRepository(IDbConnectionFactory connectionFactory, IRowAudit
 
         using var connection = connectionFactory.CreateConnection();
         using var transaction = await connection.OpenTransactionAsync();
-        var before = await GetByIdAsync(connection, transaction, request.Pkid);
+        var before = await GetByIdAsync(connection, transaction, request.Pkid.GetValueOrDefault());
         if (before is null || await connection.ExecuteAsync(sql, Normalize(request), transaction) == 0)
         {
             return false; // disposing the uncommitted transaction rolls it back
         }
 
-        var after = (await GetByIdAsync(connection, transaction, request.Pkid))!;
+        var after = (await GetByIdAsync(connection, transaction, request.Pkid.GetValueOrDefault()))!;
         await audit.LogUpdateAsync(transaction, TableName, before, after);
         transaction.Commit();
         return true;
@@ -127,7 +127,7 @@ public class PartnerRepository(IDbConnectionFactory connectionFactory, IRowAudit
     /// <summary>Saves a blank ImageFilename as NULL.</summary>
     private static object Normalize(PartnerRequest r) => new
     {
-        r.Pkid,
+        Pkid = r.Pkid.GetValueOrDefault(),
         r.Name,
         r.AppKey,
         r.NameOnPartnerMenu,
