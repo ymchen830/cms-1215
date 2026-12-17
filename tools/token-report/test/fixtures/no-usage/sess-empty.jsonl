@@ -1,0 +1,2 @@
+{"type":"user","message":{"role":"user","content":"hi"}}
+{"isSidechain":false,"type":"assistant","uuid":"u-a35ef31b","timestamp":"2026-01-01T00:00:00.000Z","sessionId":"sess-fixture-1","requestId":"req_uuid-synth","message":{"id":"uuid-synth","type":"message","role":"assistant","model":"<synthetic>","content":[{"type":"text","text":"synthetic fixture text"}],"stop_reason":"end_turn","usage":{"input_tokens":0,"output_tokens":0,"cache_creation_input_tokens":0,"cache_read_input_tokens":0,"cache_creation":{"ephemeral_5m_input_tokens":0,"ephemeral_1h_input_tokens":0}}}}
