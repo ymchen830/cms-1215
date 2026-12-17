@@ -17,6 +17,9 @@ One-time environment setup for the CMS repo. Day-to-day rules live in [CLAUDE.md
   - Run `agent.sql` after `auth.sql` or `admin.sql` (it references `AppUser`). It creates `AgentTokenSession`, where `POST /api/agent-token-sessions` stores Claude Code token usage reports. That endpoint takes the `X-Api-Key` header instead of a JWT; set the key in `AgentTokenReport:ApiKey` (empty = every report is refused) with user secrets or the environment variable `AgentTokenReport__ApiKey`, never in a committed file: this repo is public.
 3. The connection string is `ConnectionStrings:DefaultConnection` in `src/CMS.API/appsettings.json` (Windows authentication, `Server=.\SQLEXPRESS;Database=CMS`). Override it locally with user secrets or an environment variable rather than committing a different server.
 
+## Token usage report hook
+- To have your Claude Code sessions report their token usage to CMS, install the user-level `SessionEnd` hook: see [token-report-hook.md](token-report-hook.md).
+
 ## API
 - `dotnet restore src/CMS.sln`, then `dotnet run --project src/CMS.API`.
 - The single launch profile (`http`) listens on http://localhost:5000 and opens Swagger at `/swagger`.
