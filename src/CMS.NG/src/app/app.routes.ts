@@ -13,8 +13,8 @@ export const routes: Routes = [
     path: '',
     canActivateChild: [authGuard],
     children: [
-      // 系統管理 Admin pages (app-roles, app-users, publish-statuses, menu-editor, menu-authorization) also need the
-      // Admin role (adminGuard).
+      // 系統管理 Admin pages (app-roles, app-users, publish-statuses, menu-editor, menu-authorization,
+      // agent-token-daily) also need the Admin role (adminGuard).
       // Home page: fixed, whatever the user's menu shows. It must be open to every signed-in user, because
       // adminGuard redirects here: an Admin page as home would redirect forever.
       { path: '', pathMatch: 'full', redirectTo: 'featured-promo-items' },
@@ -102,6 +102,14 @@ export const routes: Routes = [
       canActivate: [adminGuard],
       loadComponent: () =>
         import('./features/menu-authorization/menu-authorization').then((m) => m.MenuAuthorizationPage),
+    },
+    {
+      path: 'agent-token-daily',
+      canActivate: [adminGuard],
+      loadComponent: () =>
+        import('./features/agent-token-daily/agent-token-daily-list/agent-token-daily-list').then(
+          (m) => m.AgentTokenDailyList,
+        ),
     },
     {
       path: 'partners',

@@ -13,6 +13,12 @@ export interface AppUser {
   roles: AppRoleLookup[];
 }
 
+/** Slim AppUser for dropdowns (GET /lookups/appUsers). */
+export interface AppUserLookup {
+  userId: string;
+  userName: string;
+}
+
 /**
  * Write DTO. `userId` is the primary key and identifies the row on update.
  * There is no password field: new users get the system default password, set by the API.

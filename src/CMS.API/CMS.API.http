@@ -1,4 +1,6 @@
 @CMS.API_HostAddress = http://localhost:5000
+# Your local AgentTokenReport:ApiKey (never commit a real one).
+@AgentReportApiKey = put-your-local-key-here
 
 GET {{CMS.API_HostAddress}}/api/appRoles
 Accept: application/json
@@ -14,3 +16,28 @@ Content-Type: application/json
 
 GET {{CMS.API_HostAddress}}/api/appRoles/Admin
 Accept: application/json
+
+###
+
+# Admin daily usage report (vw_AgentTokenDaily). Needs an Admin Bearer token.
+POST {{CMS.API_HostAddress}}/api/agent-token-daily/query
+Content-Type: application/json
+
+{ "usageDateFrom": "2026-12-01", "project": "cms" }
+
+###
+
+# Agent token report, as the SessionEnd hook sends it. userId must be an active AppUser.
+# cacheWrite1hTokens is optional (0 when left out) and is the 1-hour part of cacheWriteTokens.
+POST {{CMS.API_HostAddress}}/api/agent-token-sessions
+Content-Type: application/json
+X-Api-Key: {{AgentReportApiKey}}
+
+{
+  "sessionId": "demo-session-1",
+  "userId": "admin",
+  "project": "cms-1215",
+  "items": [
+    { "usageDate": "2026-12-17", "model": "claude-opus-5-5", "inputTokens": 120, "outputTokens": 3400, "cacheWriteTokens": 15000, "cacheWrite1hTokens": 12000, "cacheReadTokens": 250000 }
+  ]
+}

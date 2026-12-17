@@ -41,6 +41,13 @@ public class AppUserRepository(IDbConnectionFactory connectionFactory, IRowAudit
         return users;
     }
 
+    public async Task<IEnumerable<AppUserLookup>> GetLookupAsync()
+    {
+        using var connection = connectionFactory.CreateConnection();
+        return await connection.QueryAsync<AppUserLookup>(
+            "SELECT u.UserId, u.UserName FROM dbo.AppUser u ORDER BY u.UserId ASC");
+    }
+
     public async Task<IEnumerable<AppUser>> QueryAsync(AppUserQuery query)
     {
         var conditions = new List<string>();

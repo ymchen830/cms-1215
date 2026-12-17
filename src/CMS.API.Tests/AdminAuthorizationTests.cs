@@ -9,7 +9,8 @@ using Microsoft.AspNetCore.Authorization;
 namespace CMS.API.Tests;
 
 /// <summary>
-/// Role-based authorization: the 系統管理 Admin features (AppRole, AppUser, PublishStatus, menu maintenance and the AppRole lookup)
+/// Role-based authorization: the 系統管理 Admin features (AppRole, AppUser, PublishStatus, menu maintenance, the agent token
+/// report and the AppRole lookup)
 /// need the "Admin" role claim; other signed-in users get 403. The other features stay open to every signed-in user.
 /// </summary>
 public sealed class AdminAuthorizationTests : IDisposable
@@ -60,6 +61,8 @@ public sealed class AdminAuthorizationTests : IDisposable
         { "GET", "/api/menuAuthorizations/User", null },
         { "PUT", "/api/menuAuthorizations", """{"roleId":"User","menuItemPkids":[2]}""" },
         { "GET", "/api/lookups/appRoles", null },
+        { "GET", "/api/lookups/appUsers", null },
+        { "POST", "/api/agent-token-daily/query", "{}" },
     };
 
     /// <summary>Endpoints every signed-in user may use, whatever their roles.</summary>
@@ -139,6 +142,7 @@ public sealed class AdminAuthorizationTests : IDisposable
     [InlineData("/api/menuItems")]
     [InlineData("/api/menuAuthorizations/User")]
     [InlineData("/api/lookups/appRoles")]
+    [InlineData("/api/lookups/appUsers")]
     public async Task AdminEndpoint_AdminRole_Returns200(string url)
     {
         var response = await SendAsync("GET", url, null, _factory.CreateAccessToken(roleIds: ["User", AuthRoles.Admin]));
@@ -177,6 +181,7 @@ public sealed class AdminAuthorizationTests : IDisposable
 
         Assert.Equal(
             [
+                nameof(AgentTokenDailyController),
                 nameof(AppRolesController),
                 nameof(AppUsersController),
                 nameof(MenuAuthorizationsController),
@@ -188,13 +193,14 @@ public sealed class AdminAuthorizationTests : IDisposable
     }
 
     [Fact]
-    public void Lookups_OnlyAppRolesRequiresAdmin()
+    public void Lookups_OnlyAppRolesAndAppUsersRequireAdmin()
     {
         var adminOnly = typeof(LookupsController).GetMethods()
             .Where(m => m.GetCustomAttributes<AuthorizeAttribute>().Any(a => a.Roles == AuthRoles.Admin))
-            .Select(m => m.Name);
+            .Select(m => m.Name)
+            .Order();
 
-        Assert.Equal([nameof(LookupsController.GetAppRoles)], adminOnly);
+        Assert.Equal([nameof(LookupsController.GetAppRoles), nameof(LookupsController.GetAppUsers)], adminOnly);
     }
 
     // ---------- helpers ----------

@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Security.Claims;
 using System.Text;
 using CMS.API.Controllers;
+using CMS.API.Infrastructure;
 using CMS.API.Models;
 using CMS.API.Repositories;
 using CMS.API.Tests.Fakes;
@@ -47,6 +48,7 @@ public sealed class AuthorizationTests : IDisposable
         "/api/courses",
         "/api/featuredPromoItems",
         "/api/lookups/appRoles",
+        "/api/lookups/appUsers",
         "/api/rowaudit?tableName=Course&pkid=1",
         "/api/menus/mine",
     ];
@@ -202,16 +204,19 @@ public sealed class AuthorizationTests : IDisposable
         Assert.Equal("""{"message":"Invalid credentials."}""", await response.Content.ReadAsStringAsync());
     }
 
+    /// <summary>Without a JWT, only sign-in, and the agent token report, which needs the API key on the whole controller instead.</summary>
     [Fact]
-    public void OnlyAuthController_AllowsAnonymous()
+    public void OnlyAuthController_AllowsAnonymous_ApartFromApiKeyControllers()
     {
         var anonymous = typeof(AuthController).Assembly.GetTypes()
             .Where(t => typeof(ControllerBase).IsAssignableFrom(t) && !t.IsAbstract)
             .Where(t => t.GetCustomAttribute<AllowAnonymousAttribute>() is not null
                 || t.GetMethods().Any(m => m.GetCustomAttribute<AllowAnonymousAttribute>() is not null))
-            .Select(t => t.Name);
+            .ToList();
 
-        Assert.Equal([nameof(AuthController)], anonymous);
+        Assert.Equal([nameof(AgentTokenSessionsController), nameof(AuthController)], anonymous.Select(t => t.Name).Order());
+        Assert.All(anonymous.Where(t => t != typeof(AuthController)),
+            t => Assert.NotNull(t.GetCustomAttribute<AgentReportApiKeyAttribute>()));
     }
 
     // ---------- helpers ----------
