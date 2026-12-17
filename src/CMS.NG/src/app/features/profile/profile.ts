@@ -16,16 +16,9 @@ import {
   showControlError,
   showPasswordMismatch,
 } from '../../core/password/new-password-form';
-import { PASSWORD_COMPLEXITY_MESSAGE } from '../../core/password/password-policy';
+import { PASSWORD_COMPLEXITY_MESSAGE, PASSWORD_ERROR_MESSAGES } from '../../core/password/password-policy';
 
 type PasswordField = 'currentPassword' | NewPasswordField;
-
-/** Messages for the API's 400 { code } on change-password. */
-const PASSWORD_ERRORS: Record<string, string> = {
-  invalidCurrentPassword: '目前密碼不正確',
-  passwordComplexity: PASSWORD_COMPLEXITY_MESSAGE,
-  passwordMismatch: '新密碼與確認新密碼不一致',
-};
 
 /** Required after trimming: a name made only of spaces counts as empty. */
 function notBlank(control: AbstractControl<string>): ValidationErrors | null {
@@ -112,7 +105,7 @@ export class Profile implements OnInit {
       },
       error: (err: HttpErrorResponse) => {
         this.changingPassword.set(false);
-        const message = (err.status === 400 && PASSWORD_ERRORS[err.error?.code]) || '無法變更密碼';
+        const message = (err.status === 400 && PASSWORD_ERROR_MESSAGES[err.error?.code]) || '無法變更密碼';
         this.passwordError.set(message);
         if (err.error?.code === 'invalidCurrentPassword') {
           this.passwordForm.controls.currentPassword.reset();

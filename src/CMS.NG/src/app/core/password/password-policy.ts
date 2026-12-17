@@ -8,6 +8,14 @@ export const PASSWORD_COMPLEXITY_MESSAGE =
   '密碼長度至少需 8 碼，且內容須至少包含四種字元的其中三種：大寫英文／小寫英文／數字／符號 ' +
   '(Password must be at least 8 characters and contain at least 3 of the 4 classes: uppercase / lowercase / digit / symbol.)';
 
+/** Chinese messages for the API's 400 { code } on change-password / change-default-password. */
+export const PASSWORD_ERROR_MESSAGES: Readonly<Record<string, string>> = {
+  invalidCurrentPassword: '目前密碼不正確',
+  passwordComplexity: PASSWORD_COMPLEXITY_MESSAGE,
+  sameAsDefaultPassword: '新密碼不可與預設密碼相同',
+  passwordMismatch: '新密碼與確認新密碼不一致',
+};
+
 /** Number of character classes used: uppercase A-Z, lowercase a-z, digit 0-9, symbol (other non-whitespace). */
 export function countPasswordClasses(password: string): number {
   let upper = false;

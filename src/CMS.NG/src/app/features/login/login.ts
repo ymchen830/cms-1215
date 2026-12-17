@@ -15,7 +15,7 @@ import {
   showControlError,
   showPasswordMismatch,
 } from '../../core/password/new-password-form';
-import { PASSWORD_COMPLEXITY_MESSAGE } from '../../core/password/password-policy';
+import { PASSWORD_COMPLEXITY_MESSAGE, PASSWORD_ERROR_MESSAGES } from '../../core/password/password-policy';
 
 type LoginStep = 'login' | 'changePassword';
 
@@ -125,13 +125,10 @@ export class Login implements OnInit {
           this.errorMessage.set('帳號或密碼錯誤');
           return;
         }
-        const apiMessage: unknown = err.error?.message;
+        // Only the Chinese text for a known 400 code: the API's own message also carries English.
         this.errorMessage.set(
-          err.status === 400 && typeof apiMessage === 'string' && apiMessage
-            ? apiMessage
-            : err.status === 0
-              ? '無法連線到伺服器'
-              : '變更密碼失敗，請稍後再試',
+          (err.status === 400 && PASSWORD_ERROR_MESSAGES[err.error?.code]) ||
+            (err.status === 0 ? '無法連線到伺服器' : '變更密碼失敗，請稍後再試'),
         );
       },
     });

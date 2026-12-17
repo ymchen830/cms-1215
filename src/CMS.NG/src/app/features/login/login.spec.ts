@@ -214,7 +214,7 @@ describe('Login', () => {
     expect(router.navigateByUrl).not.toHaveBeenCalled();
   });
 
-  it('on 400 stays on step 2 and shows the message from the API', async () => {
+  it('on 400 stays on step 2 and shows the Chinese message for the API code (no English)', async () => {
     await loginWithDefaultPassword();
     setStep2(NEW_PASSWORD, NEW_PASSWORD);
     submitStep2();
@@ -227,7 +227,22 @@ describe('Login', () => {
 
     expect(el().textContent).toContain('首次登入請變更密碼');
     expect(el().textContent).toContain('新密碼不可與預設密碼相同');
+    expect(el().textContent).not.toContain('The new password must not be the default password.');
     expect(sessionStorage.getItem(AUTH_STORAGE_KEY)).toBeNull();
+  });
+
+  it('on 400 with an unknown code shows the generic failure message', async () => {
+    await loginWithDefaultPassword();
+    setStep2(NEW_PASSWORD, NEW_PASSWORD);
+    submitStep2();
+
+    http
+      .expectOne(CHANGE_DEFAULT_PASSWORD_URL)
+      .flush({ code: 'somethingElse', message: 'Something else.' }, { status: 400, statusText: 'Bad Request' });
+    fixture.detectChanges();
+
+    expect(el().textContent).toContain('變更密碼失敗，請稍後再試');
+    expect(el().textContent).not.toContain('Something else.');
   });
 
   for (const [status, message] of [

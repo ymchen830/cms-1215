@@ -176,6 +176,7 @@ public sealed class ChangeDefaultPasswordEndpointTests : IDisposable
         Assert.Equal(code, json.RootElement.GetProperty("code").GetString());
         Assert.StartsWith(messageStart, json.RootElement.GetProperty("message").GetString());
         Assert.Equal(DefaultHash, HashOf(Alice));
+        Assert.Empty(Repo.PasswordUpdatedTimes);
         Assert.Empty(Repo.PasswordAuditUserNames);
     }
 
@@ -187,6 +188,7 @@ public sealed class ChangeDefaultPasswordEndpointTests : IDisposable
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         Assert.Equal("Invalid credentials.", json.RootElement.GetProperty("message").GetString());
         Assert.Equal(expectedHash, HashOf(checkedUser));
+        Assert.Empty(Repo.PasswordUpdatedTimes);
         Assert.Empty(Repo.PasswordAuditUserNames);
     }
 }

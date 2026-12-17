@@ -49,17 +49,7 @@ public class AuthController(
             });
         }
 
-        var roleIds = await repository.GetRoleIdsAsync(credential.UserId);
-
-        var accessToken = await tokenService.CreateAccessTokenAsync(credential.UserId, credential.UserName, roleIds);
-
-        return Ok(new LoginResponse
-        {
-            UserId = credential.UserId,
-            UserName = credential.UserName,
-            AccessToken = accessToken,
-            MustChangePassword = false,
-        });
+        return Ok(await SignInAsync(credential));
     }
 
     /// <summary>The signed-in user's profile (UserId from the JWT "sub" claim; UserName and roles from the database).</summary>
@@ -144,7 +134,7 @@ public class AuthController(
         }
 
         var currentPassword = request.CurrentPassword ?? string.Empty;
-        var currentHash = SHA256.HashData(Encoding.UTF8.GetBytes(currentPassword));
+        var currentHash = Sha256(currentPassword);
         if (currentPassword.Length == 0 || !HashMatches(credential.PasswordHash, currentHash))
         {
             return PasswordError("invalidCurrentPassword", "目前密碼不正確 (The current password is incorrect.)");
@@ -180,16 +170,19 @@ public class AuthController(
         // Same checks as login, and only for a user still on the default password: this endpoint must not
         // become a way to change any password without signing in.
         var credential = await VerifyCredentialAsync(request.UserId, request.CurrentPassword);
-        var defaultHash = credential is null ? null : await DefaultPasswordHashAsync();
-        if (credential is null || !HashMatches(credential.PasswordHash, defaultHash!))
+        if (credential is null)
+        {
+            return Unauthorized(new { message = InvalidCredentials });
+        }
+
+        var defaultHash = await DefaultPasswordHashAsync();
+        if (!HashMatches(credential.PasswordHash, defaultHash))
         {
             return Unauthorized(new { message = InvalidCredentials });
         }
 
         var newPassword = request.NewPassword ?? string.Empty;
-        var isDefault = CryptographicOperations.FixedTimeEquals(
-            SHA256.HashData(Encoding.UTF8.GetBytes(newPassword)), defaultHash);
-        if (NewPasswordError(newPassword, request.ConfirmNewPassword, isDefault) is { } error)
+        if (NewPasswordError(newPassword, request.ConfirmNewPassword, forbiddenHash: defaultHash) is { } error)
         {
             return error;
         }
@@ -199,14 +192,7 @@ public class AuthController(
             return Unauthorized(new { message = InvalidCredentials });
         }
 
-        var roleIds = await repository.GetRoleIdsAsync(credential.UserId);
-        return Ok(new LoginResponse
-        {
-            UserId = credential.UserId,
-            UserName = credential.UserName,
-            AccessToken = await tokenService.CreateAccessTokenAsync(credential.UserId, credential.UserName, roleIds),
-            MustChangePassword = false,
-        });
+        return Ok(await SignInAsync(credential));
     }
 
     /// <summary>
@@ -218,7 +204,7 @@ public class AuthController(
         password ??= string.Empty;
 
         // Hash before looking anything up, so every path does the same work.
-        var suppliedHash = SHA256.HashData(Encoding.UTF8.GetBytes(password));
+        var suppliedHash = Sha256(password);
 
         var credential = userId.Length == 0 ? null : await repository.GetCredentialAsync(userId);
         var ok = credential is not null
@@ -238,18 +224,32 @@ public class AuthController(
     private async Task<byte[]> DefaultPasswordHashAsync() =>
         Convert.FromHexString(await defaultPasswordProvider.GetPasswordHashAsync());
 
+    /// <summary>The login result for a verified user: roles from the database and a new access token.</summary>
+    private async Task<LoginResponse> SignInAsync(LoginCredential credential)
+    {
+        var roleIds = await repository.GetRoleIdsAsync(credential.UserId);
+        return new LoginResponse
+        {
+            UserId = credential.UserId,
+            UserName = credential.UserName,
+            AccessToken = await tokenService.CreateAccessTokenAsync(credential.UserId, credential.UserName, roleIds),
+            MustChangePassword = false,
+        };
+    }
+
     /// <summary>
-    /// Checks a new password, in order: <see cref="PasswordPolicy"/>, not the system default (when
-    /// <paramref name="isDefaultPassword"/>), and new == confirm. The 400 to return, or null when it is acceptable.
+    /// Checks a new password, in order: <see cref="PasswordPolicy"/>, not the password whose hash is
+    /// <paramref name="forbiddenHash"/> (the system default, when given), and new == confirm.
+    /// The 400 to return, or null when it is acceptable.
     /// </summary>
-    private BadRequestObjectResult? NewPasswordError(string newPassword, string? confirmNewPassword, bool isDefaultPassword = false)
+    private BadRequestObjectResult? NewPasswordError(string newPassword, string? confirmNewPassword, byte[]? forbiddenHash = null)
     {
         if (!PasswordPolicy.IsComplexEnough(newPassword))
         {
             return PasswordError("passwordComplexity", PasswordPolicy.ComplexityMessage);
         }
 
-        if (isDefaultPassword)
+        if (forbiddenHash is not null && CryptographicOperations.FixedTimeEquals(Sha256(newPassword), forbiddenHash))
         {
             return PasswordError("sameAsDefaultPassword", "新密碼不可與預設密碼相同 (The new password must not be the default password.)");
         }
@@ -283,6 +283,8 @@ public class AuthController(
             RoleIds = await repository.GetRoleIdsAsync(credential.UserId),
         };
     }
+
+    private static byte[] Sha256(string password) => SHA256.HashData(Encoding.UTF8.GetBytes(password));
 
     /// <summary>Compares the stored hex hash (either case) with the supplied hash in constant time.</summary>
     private static bool HashMatches(string storedHex, byte[] suppliedHash)
