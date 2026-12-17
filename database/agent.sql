@@ -28,3 +28,21 @@ CREATE TABLE [dbo].[AgentTokenSession](
  CONSTRAINT [FK_AgentTokenSession_AppUser] FOREIGN KEY ([UserId]) REFERENCES [dbo].[AppUser] ([UserId])
 ) ON [PRIMARY]
 GO
+/*
+  One row per user, Taipei date, project and model: the sessions summed (POST /api/agent-token-daily/query).
+  Cost is NULL when any summed row's Cost is NULL: an unknown price is not counted as 0.
+*/
+CREATE VIEW [dbo].[vw_AgentTokenDaily]
+AS
+SELECT [UserId],
+       [UsageDate],
+       [Project],
+       [Model],
+       SUM([TokensIn]) AS [TokensIn],
+       SUM([TokensOut]) AS [TokensOut],
+       SUM([CacheWriteTokens]) AS [CacheWriteTokens],
+       SUM([CacheReadTokens]) AS [CacheReadTokens],
+       CASE WHEN COUNT(*) = COUNT([Cost]) THEN SUM([Cost]) END AS [Cost]
+FROM [dbo].[AgentTokenSession]
+GROUP BY [UserId], [UsageDate], [Project], [Model]
+GO

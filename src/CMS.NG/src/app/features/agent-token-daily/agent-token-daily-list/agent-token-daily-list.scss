@@ -1,0 +1,38 @@
+.table-card {
+  background: #fff;
+  border: 1px solid var(--app-card-border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.col-date {
+  width: 9rem;
+  white-space: nowrap;
+}
+
+.col-number {
+  width: 10rem;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.totals-row td {
+  font-weight: 600;
+}
+
+.partly-unknown {
+  margin-left: 0.5rem;
+}
+
+.empty {
+  padding: 2rem;
+  text-align: center;
+  color: var(--app-text-muted);
+}
+
+.filter-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1.5rem;
+}
