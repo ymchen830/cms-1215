@@ -11,7 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace CMS.API.Tests;
 
 /// <summary>
-/// Endpoint tests for /api/appUsers and /api/lookups/appRoles. A fresh factory (and fake repositories)
+/// Endpoint tests for /api/appUsers, /api/lookups/appRoles and /api/lookups/appUsers. A fresh factory (and fake repositories)
 /// is created per test, so tests are independent of each other and of SQL Server.
 /// </summary>
 public sealed class AppUsersEndpointTests : IDisposable
@@ -414,6 +414,20 @@ public sealed class AppUsersEndpointTests : IDisposable
         Assert.Equal(["Admin", "Editor", "User"], roles.Select(r => r.RoleId));
         Assert.Equal("Content Editor", roles[1].RoleName);
         Assert.DoesNotContain("permissionLevel", json);
+    }
+
+    [Fact]
+    public async Task Lookup_AppUsers_ReturnsSlimListOfEveryUserOrderedByUserId()
+    {
+        var json = await _client.GetStringAsync("/api/lookups/appUsers");
+        var users = await _client.GetFromJsonAsync<List<AppUserLookup>>("/api/lookups/appUsers");
+
+        Assert.NotNull(users);
+        // Carol is inactive but may still have usage on record, so she stays in the list.
+        Assert.Equal([Alice, Bob, Carol], users.Select(u => u.UserId));
+        Assert.Equal("Bob Lin", users[1].UserName);
+        Assert.DoesNotContain("roles", json);
+        Assert.DoesNotContain("isActive", json);
     }
 
     /// <summary>

@@ -52,11 +52,12 @@ public class ModelPricing
             return null;
         }
 
-        var perMillion = inputTokens * price.Input!.Value
+        // Prices are per million tokens, so this is the cost x 1,000,000.
+        var costTimesMillion = inputTokens * price.Input!.Value
             + outputTokens * price.Output!.Value
             + (cacheWriteTokens - cacheWrite1hTokens) * price.CacheWrite5m!.Value
             + cacheWrite1hTokens * price.CacheWrite1h!.Value
             + cacheReadTokens * price.CacheRead!.Value;
-        return Math.Round(perMillion / TokensPerPrice, 6, MidpointRounding.AwayFromZero);
+        return Math.Round(costTimesMillion / TokensPerPrice, 6, MidpointRounding.AwayFromZero);
     }
 }
