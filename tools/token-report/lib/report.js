@@ -29,16 +29,28 @@ function taipeiDate(timestamp) {
   return new Date(ms + TAIPEI_OFFSET_MS).toISOString().slice(0, 10);
 }
 
-const count = (n) => (Number.isFinite(n) && n > 0 ? n : 0);
+const nonNegative = (n) => (Number.isFinite(n) && n > 0 ? n : 0);
+
+/** The token counts of one usage object. */
+function tokenCounts(usage) {
+  return {
+    inputTokens: nonNegative(usage.input_tokens),
+    outputTokens: nonNegative(usage.output_tokens),
+    cacheWriteTokens: nonNegative(usage.cache_creation_input_tokens),
+    cacheWrite1hTokens: nonNegative(usage.cache_creation && usage.cache_creation.ephemeral_1h_input_tokens),
+    cacheReadTokens: nonNegative(usage.cache_read_input_tokens),
+  };
+}
 
 /**
  * One usage record per API response. A response is written as several consecutive lines
- * (one per content block) sharing message.id and an identical usage object, so the first
- * line wins, which also fixes the date of a response that straddles Taipei midnight.
+ * (one per content block) sharing message.id. Their usage objects have been identical so far,
+ * but should a later line carry a larger (still growing) output_tokens, the usage with the
+ * largest output_tokens wins. The date always comes from the first line, which keeps a
+ * response that straddles Taipei midnight on one day.
  */
 function usageRecords(jsonlTexts) {
-  const seen = new Set();
-  const records = [];
+  const byId = new Map(); // message.id -> record, or null when its first line had no readable date
   for (const text of jsonlTexts) {
     for (const line of text.split(/\r?\n/)) {
       if (!line.trim()) continue;
@@ -52,25 +64,20 @@ function usageRecords(jsonlTexts) {
       const message = entry.message;
       const usage = message && message.usage;
       if (!usage || !message.id || !message.model || message.model === '<synthetic>') continue;
-      if (seen.has(message.id)) continue;
-      seen.add(message.id);
+      const counts = tokenCounts(usage);
+      if (byId.has(message.id)) {
+        const record = byId.get(message.id);
+        if (record && counts.outputTokens > record.outputTokens) Object.assign(record, counts);
+        continue;
+      }
 
       const usageDate = taipeiDate(entry.timestamp);
-      if (!usageDate) continue;
-      const record = {
-        usageDate,
-        model: message.model,
-        inputTokens: count(usage.input_tokens),
-        outputTokens: count(usage.output_tokens),
-        cacheWriteTokens: count(usage.cache_creation_input_tokens),
-        cacheWrite1hTokens: count(usage.cache_creation && usage.cache_creation.ephemeral_1h_input_tokens),
-        cacheReadTokens: count(usage.cache_read_input_tokens),
-      };
-      if (record.inputTokens + record.outputTokens + record.cacheWriteTokens + record.cacheReadTokens === 0) continue;
-      records.push(record);
+      byId.set(message.id, usageDate ? { usageDate, model: message.model, ...counts } : null);
     }
   }
-  return records;
+  return [...byId.values()].filter(
+    (r) => r && r.inputTokens + r.outputTokens + r.cacheWriteTokens + r.cacheReadTokens > 0
+  );
 }
 
 /** Sums records per Taipei date + model, sorted by date then model. */

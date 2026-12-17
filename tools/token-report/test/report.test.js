@@ -28,6 +28,22 @@ test('report splits a session by Taipei date and model, counts each message once
   });
 });
 
+test('a response whose lines repeat with different output_tokens counts the largest, on the first line\'s date', () => {
+  const report = buildReport({
+    sessionId: 'sess-growing',
+    userId: 'u1',
+    project: 'widgets',
+    transcriptPath: path.join(fixtures, 'growing-output', 'sess-growing.jsonl'),
+  });
+
+  assert.deepEqual(report.items, [
+    // msg_G: output 5, 80, 120 (23:59:59, 00:00:10, 00:00:20 Taipei) -> 120 on 2026-01-01
+    { usageDate: '2026-01-01', model: 'claude-opus-5-5', inputTokens: 10, outputTokens: 120, cacheWriteTokens: 0, cacheWrite1hTokens: 0, cacheReadTokens: 1000 },
+    // msg_H: output 300 then 40 -> 300 on 2026-01-02
+    { usageDate: '2026-01-02', model: 'claude-opus-5-5', inputTokens: 7, outputTokens: 300, cacheWriteTokens: 0, cacheWrite1hTokens: 0, cacheReadTokens: 1000 },
+  ]);
+});
+
 test('a session with no usage gives no report', () => {
   const report = buildReport({
     sessionId: 'sess-empty',
