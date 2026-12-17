@@ -7,7 +7,19 @@ import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { PasswordModule } from 'primeng/password';
 import { AuthService } from '../../core/auth/auth.service';
+import {
+  PASSWORD_COMPLEXITY_MESSAGE,
+  passwordComplexityValidator,
+  passwordsMatchValidator,
+} from '../profile/password-policy';
 
+type LoginStep = 'login' | 'changePassword';
+type NewPasswordField = 'newPassword' | 'confirmNewPassword';
+
+/**
+ * 登入. Step 1 asks for 帳號 / 密碼. When the API answers mustChangePassword (the user still has the system
+ * default password), nothing is stored and step 2 首次登入請變更密碼 asks for a new password.
+ */
 @Component({
   selector: 'app-login',
   imports: [ReactiveFormsModule, ButtonModule, InputTextModule, PasswordModule, MessageModule],
@@ -20,13 +32,29 @@ export class Login implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
+  readonly step = signal<LoginStep>('login');
   readonly submitting = signal(false);
   readonly errorMessage = signal<string | null>(null);
+  readonly complexityMessage = PASSWORD_COMPLEXITY_MESSAGE;
 
   readonly form = this.fb.nonNullable.group({
     userId: ['', [Validators.required]],
     password: ['', [Validators.required]],
   });
+
+  readonly passwordForm = this.fb.nonNullable.group(
+    {
+      newPassword: ['', [Validators.required, passwordComplexityValidator]],
+      confirmNewPassword: ['', [Validators.required]],
+    },
+    { validators: passwordsMatchValidator },
+  );
+
+  /**
+   * UserId and the password just typed, needed to submit the change in step 2. Kept only in this
+   * component's memory: never in the URL or in storage.
+   */
+  private pendingCredentials: { userId: string; password: string } | null = null;
 
   ngOnInit(): void {
     if (this.auth.hasValidToken()) {
@@ -39,6 +67,17 @@ export class Login implements OnInit {
     return control.hasError('required') && (control.touched || control.dirty);
   }
 
+  showPasswordError(name: NewPasswordField, error: string): boolean {
+    const control = this.passwordForm.controls[name];
+    return control.hasError(error) && (control.touched || control.dirty);
+  }
+
+  /** New / confirm differ, shown once the confirm field has been touched. */
+  showMismatch(): boolean {
+    const confirm = this.passwordForm.controls.confirmNewPassword;
+    return this.passwordForm.hasError('mismatch') && (confirm.touched || confirm.dirty);
+  }
+
   submit(): void {
     if (this.form.invalid || this.submitting()) {
       this.form.markAllAsTouched();
@@ -49,8 +88,14 @@ export class Login implements OnInit {
     this.submitting.set(true);
     this.errorMessage.set(null);
     this.auth.login({ userId: userId.trim(), password }).subscribe({
-      next: () => {
+      next: (response) => {
         this.submitting.set(false);
+        if (response.mustChangePassword) {
+          this.pendingCredentials = { userId: response.userId, password };
+          this.passwordForm.reset();
+          this.step.set('changePassword');
+          return;
+        }
         this.router.navigateByUrl(this.returnUrl());
       },
       error: (err: HttpErrorResponse) => {
@@ -61,6 +106,15 @@ export class Login implements OnInit {
         );
       },
     });
+  }
+
+  /** 返回登入: back to step 1, forgetting every password typed so far. */
+  backToLogin(): void {
+    this.pendingCredentials = null;
+    this.passwordForm.reset();
+    this.form.controls.password.reset();
+    this.errorMessage.set(null);
+    this.step.set('login');
   }
 
   /** Where to go after login: the page that sent us here (same-app paths only), else home. */

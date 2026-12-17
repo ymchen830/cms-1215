@@ -48,6 +48,20 @@ describe('AuthService', () => {
     expect(auth.getToken()).toBe(accessToken);
   });
 
+  it('login() with mustChangePassword: true stores no session and is not signed in', () => {
+    const auth = create();
+    let result: unknown;
+
+    auth.login({ userId: 'alice@example.com', password: 'Def@ult-Pa55' }).subscribe((r) => (result = r));
+    http.expectOne(LOGIN_URL).flush({ userId: 'alice@example.com', userName: 'Alice Chen', mustChangePassword: true });
+
+    expect(result).toEqual({ userId: 'alice@example.com', userName: 'Alice Chen', mustChangePassword: true });
+    expect(sessionStorage.getItem(AUTH_STORAGE_KEY)).toBeNull();
+    expect(sessionStorage.length).toBe(0);
+    expect(auth.isLoggedIn()).toBeFalse();
+    expect(auth.getToken()).toBeNull();
+  });
+
   it('a failed login stores nothing', () => {
     const auth = create();
 

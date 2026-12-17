@@ -4,7 +4,18 @@ export interface LoginRequest {
   password: string;
 }
 
-/** Profile returned by a successful login; stored in sessionStorage. */
+/**
+ * Body of a 200 from POST /api/Auth/login. When mustChangePassword is true the user still has the system
+ * default password: no accessToken is issued and nothing is stored, the Login page asks for a new password.
+ */
+export interface LoginResponse {
+  userId: string;
+  userName: string;
+  accessToken?: string;
+  mustChangePassword: boolean;
+}
+
+/** Profile of the signed-in user; stored in sessionStorage. */
 export interface AuthProfile {
   userId: string;
   userName: string;
