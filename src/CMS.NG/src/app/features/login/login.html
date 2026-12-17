@@ -1,36 +1,106 @@
 <div class="login-page">
-  <form class="login-card" [formGroup]="form" (ngSubmit)="submit()" novalidate>
-    <h1>CMS 登入</h1>
+  @if (step() === 'login') {
+    <form class="login-card" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <h1>CMS 登入</h1>
 
-    @if (errorMessage(); as message) {
-      <p-message class="login-error" severity="error" [text]="message" />
-    }
-
-    <div class="form-field">
-      <label for="userId">帳號 <span class="required">*</span></label>
-      <input pInputText id="userId" formControlName="userId" autocomplete="username" placeholder="請輸入帳號" />
-      @if (showError('userId')) {
-        <small class="error">帳號為必填</small>
+      @if (errorMessage(); as message) {
+        <p-message class="login-error" severity="error" [text]="message" />
       }
-    </div>
 
-    <div class="form-field">
-      <label for="password">密碼 <span class="required">*</span></label>
-      <p-password
-        inputId="password"
-        formControlName="password"
-        [feedback]="false"
-        [toggleMask]="true"
-        autocomplete="current-password"
-        placeholder="請輸入密碼"
+      <div class="form-field">
+        <label for="userId">帳號 <span class="required">*</span></label>
+        <input pInputText id="userId" formControlName="userId" autocomplete="username" placeholder="請輸入帳號" />
+        @if (showError('userId')) {
+          <small class="error">帳號為必填</small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="password">密碼 <span class="required">*</span></label>
+        <p-password
+          inputId="password"
+          formControlName="password"
+          [feedback]="false"
+          [toggleMask]="true"
+          autocomplete="current-password"
+          placeholder="請輸入密碼"
+          styleClass="w-full"
+          [inputStyle]="{ width: '100%' }"
+        />
+        @if (showError('password')) {
+          <small class="error">密碼為必填</small>
+        }
+      </div>
+
+      <p-button class="login-btn" type="submit" label="登入" icon="pi pi-sign-in" [loading]="submitting()" styleClass="w-full" />
+    </form>
+  } @else {
+    <form class="login-card change-password-card" [formGroup]="passwordForm" (ngSubmit)="changePassword()" novalidate>
+      <h1>首次登入請變更密碼</h1>
+      <p class="intro">您目前使用的是系統預設密碼，請先設定新密碼才能繼續使用系統。</p>
+
+      @if (errorMessage(); as message) {
+        <p-message class="login-error" severity="error" [text]="message" />
+      }
+
+      <div class="form-field">
+        <label for="newPassword">新密碼 <span class="required">*</span></label>
+        <p-password
+          inputId="newPassword"
+          formControlName="newPassword"
+          [feedback]="false"
+          [toggleMask]="true"
+          autocomplete="new-password"
+          styleClass="w-full"
+          [inputStyle]="{ width: '100%' }"
+        />
+        @if (showPasswordError('newPassword', 'required')) {
+          <small class="error">新密碼為必填</small>
+        }
+        @if (showPasswordError('newPassword', 'complexity')) {
+          <small class="error complexity-error">{{ complexityMessage }}</small>
+        } @else {
+          <small class="hint">{{ complexityMessage }}</small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="confirmNewPassword">確認新密碼 <span class="required">*</span></label>
+        <p-password
+          inputId="confirmNewPassword"
+          formControlName="confirmNewPassword"
+          [feedback]="false"
+          [toggleMask]="true"
+          autocomplete="new-password"
+          styleClass="w-full"
+          [inputStyle]="{ width: '100%' }"
+        />
+        @if (showPasswordError('confirmNewPassword', 'required')) {
+          <small class="error">確認新密碼為必填</small>
+        }
+        @if (showMismatch()) {
+          <small class="error mismatch-error">新密碼與確認新密碼不一致</small>
+        }
+      </div>
+
+      <p-button
+        class="change-password-btn"
+        type="submit"
+        label="變更密碼並登入"
+        icon="pi pi-key"
+        [loading]="submitting()"
         styleClass="w-full"
-        [inputStyle]="{ width: '100%' }"
       />
-      @if (showError('password')) {
-        <small class="error">密碼為必填</small>
-      }
-    </div>
-
-    <p-button class="login-btn" type="submit" label="登入" icon="pi pi-sign-in" [loading]="submitting()" styleClass="w-full" />
-  </form>
+      <p-button
+        class="back-to-login-btn"
+        type="button"
+        label="返回登入"
+        icon="pi pi-arrow-left"
+        severity="secondary"
+        [text]="true"
+        styleClass="w-full"
+        (onClick)="backToLogin()"
+      />
+    </form>
+  }
 </div>

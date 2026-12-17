@@ -12,7 +12,10 @@ namespace CMS.API.Controllers;
 [ApiController]
 [Route("api/auth")]
 [Produces("application/json")]
-public class AuthController(IAuthRepository repository, IJwtTokenService tokenService) : ControllerBase
+public class AuthController(
+    IAuthRepository repository,
+    IJwtTokenService tokenService,
+    IDefaultPasswordProvider defaultPasswordProvider) : ControllerBase
 {
     private const string InvalidCredentials = "Invalid credentials.";
     private const int UserNameMaxLength = 200;
@@ -20,6 +23,8 @@ public class AuthController(IAuthRepository repository, IJwtTokenService tokenSe
     /// <summary>
     /// Checks UserId (exact match), IsActive and SHA-256(password) against dbo.AppUser and, on success,
     /// returns the user profile with a 24-hour JWT access token. Any failed check gives the same 401.
+    /// If the stored hash is the current system default password, no token is issued: the response is
+    /// <c>{ userId, userName, mustChangePassword: true }</c> and the user must set a new password first.
     /// </summary>
     [HttpPost("login")]
     [AllowAnonymous]
@@ -28,35 +33,23 @@ public class AuthController(IAuthRepository repository, IJwtTokenService tokenSe
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<LoginResponse>> Login([FromBody] LoginRequest request)
     {
-        var userId = request.UserId ?? string.Empty;
-        var password = request.Password ?? string.Empty;
-
-        // Hash before looking anything up, so every path does the same work.
-        var suppliedHash = SHA256.HashData(Encoding.UTF8.GetBytes(password));
-
-        var credential = userId.Length == 0 ? null : await repository.GetCredentialAsync(userId);
-        var ok = credential is not null
-            // SQL Server compares case-insensitively and ignores trailing spaces; require an exact match.
-            && string.Equals(credential.UserId, userId, StringComparison.Ordinal)
-            && credential.IsActive
-            && password.Length > 0
-            && HashMatches(credential.PasswordHash, suppliedHash);
-
-        if (!ok)
+        var credential = await VerifyCredentialAsync(request.UserId, request.Password);
+        if (credential is null)
         {
             return Unauthorized(new { message = InvalidCredentials });
         }
 
-        var roleIds = await repository.GetRoleIdsAsync(credential!.UserId);
-
-        var accessToken = await tokenService.CreateAccessTokenAsync(credential.UserId, credential.UserName, roleIds);
-
-        return Ok(new LoginResponse
+        if (HashMatches(credential.PasswordHash, await DefaultPasswordHashAsync()))
         {
-            UserId = credential.UserId,
-            UserName = credential.UserName,
-            AccessToken = accessToken,
-        });
+            return Ok(new LoginResponse
+            {
+                UserId = credential.UserId,
+                UserName = credential.UserName,
+                MustChangePassword = true,
+            });
+        }
+
+        return Ok(await SignInAsync(credential));
     }
 
     /// <summary>The signed-in user's profile (UserId from the JWT "sub" claim; UserName and roles from the database).</summary>
@@ -141,21 +134,16 @@ public class AuthController(IAuthRepository repository, IJwtTokenService tokenSe
         }
 
         var currentPassword = request.CurrentPassword ?? string.Empty;
-        var currentHash = SHA256.HashData(Encoding.UTF8.GetBytes(currentPassword));
+        var currentHash = Sha256(currentPassword);
         if (currentPassword.Length == 0 || !HashMatches(credential.PasswordHash, currentHash))
         {
             return PasswordError("invalidCurrentPassword", "目前密碼不正確 (The current password is incorrect.)");
         }
 
         var newPassword = request.NewPassword ?? string.Empty;
-        if (!PasswordPolicy.IsComplexEnough(newPassword))
+        if (NewPasswordError(newPassword, request.ConfirmNewPassword) is { } error)
         {
-            return PasswordError("passwordComplexity", PasswordPolicy.ComplexityMessage);
-        }
-
-        if (!string.Equals(newPassword, request.ConfirmNewPassword, StringComparison.Ordinal))
-        {
-            return PasswordError("passwordMismatch", "新密碼與確認新密碼不一致 (The new password and its confirmation do not match.)");
+            return error;
         }
 
         if (!await repository.UpdatePasswordAsync(userId, DefaultPasswordProvider.Sha256Hex(newPassword)))
@@ -164,6 +152,114 @@ public class AuthController(IAuthRepository repository, IJwtTokenService tokenSe
         }
 
         return NoContent();
+    }
+
+    /// <summary>
+    /// First password change for a user who still has the system default password (anonymous: such a user
+    /// gets no token from login). On success stores SHA-256(new password) and PasswordUpdatedTime = now,
+    /// records the user themselves as the row-audit operator, and returns the login result with a token.
+    /// </summary>
+    [HttpPost("change-default-password")]
+    [AllowAnonymous]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status500InternalServerError)]
+    public async Task<ActionResult<LoginResponse>> ChangeDefaultPassword([FromBody] ChangeDefaultPasswordRequest request)
+    {
+        // Same checks as login, and only for a user still on the default password: this endpoint must not
+        // become a way to change any password without signing in.
+        var credential = await VerifyCredentialAsync(request.UserId, request.CurrentPassword);
+        if (credential is null)
+        {
+            return Unauthorized(new { message = InvalidCredentials });
+        }
+
+        var defaultHash = await DefaultPasswordHashAsync();
+        if (!HashMatches(credential.PasswordHash, defaultHash))
+        {
+            return Unauthorized(new { message = InvalidCredentials });
+        }
+
+        var newPassword = request.NewPassword ?? string.Empty;
+        if (NewPasswordError(newPassword, request.ConfirmNewPassword, forbiddenHash: defaultHash) is { } error)
+        {
+            return error;
+        }
+
+        if (!await repository.UpdatePasswordAsync(credential.UserId, DefaultPasswordProvider.Sha256Hex(newPassword), credential.UserName))
+        {
+            return Unauthorized(new { message = InvalidCredentials });
+        }
+
+        return Ok(await SignInAsync(credential));
+    }
+
+    /// <summary>
+    /// The credential when UserId (exact match), IsActive and SHA-256(password) all check out; otherwise null.
+    /// </summary>
+    private async Task<LoginCredential?> VerifyCredentialAsync(string? userId, string? password)
+    {
+        userId ??= string.Empty;
+        password ??= string.Empty;
+
+        // Hash before looking anything up, so every path does the same work.
+        var suppliedHash = Sha256(password);
+
+        var credential = userId.Length == 0 ? null : await repository.GetCredentialAsync(userId);
+        var ok = credential is not null
+            // SQL Server compares case-insensitively and ignores trailing spaces; require an exact match.
+            && string.Equals(credential.UserId, userId, StringComparison.Ordinal)
+            && credential.IsActive
+            && password.Length > 0
+            && HashMatches(credential.PasswordHash, suppliedHash);
+
+        return ok ? credential : null;
+    }
+
+    /// <summary>
+    /// SHA-256 of the current system default password. Read at runtime: a misconfigured default is a 500,
+    /// as for the signing key.
+    /// </summary>
+    private async Task<byte[]> DefaultPasswordHashAsync() =>
+        Convert.FromHexString(await defaultPasswordProvider.GetPasswordHashAsync());
+
+    /// <summary>The login result for a verified user: roles from the database and a new access token.</summary>
+    private async Task<LoginResponse> SignInAsync(LoginCredential credential)
+    {
+        var roleIds = await repository.GetRoleIdsAsync(credential.UserId);
+        return new LoginResponse
+        {
+            UserId = credential.UserId,
+            UserName = credential.UserName,
+            AccessToken = await tokenService.CreateAccessTokenAsync(credential.UserId, credential.UserName, roleIds),
+            MustChangePassword = false,
+        };
+    }
+
+    /// <summary>
+    /// Checks a new password, in order: <see cref="PasswordPolicy"/>, not the password whose hash is
+    /// <paramref name="forbiddenHash"/> (the system default, when given), and new == confirm.
+    /// The 400 to return, or null when it is acceptable.
+    /// </summary>
+    private BadRequestObjectResult? NewPasswordError(string newPassword, string? confirmNewPassword, byte[]? forbiddenHash = null)
+    {
+        if (!PasswordPolicy.IsComplexEnough(newPassword))
+        {
+            return PasswordError("passwordComplexity", PasswordPolicy.ComplexityMessage);
+        }
+
+        if (forbiddenHash is not null && CryptographicOperations.FixedTimeEquals(Sha256(newPassword), forbiddenHash))
+        {
+            return PasswordError("sameAsDefaultPassword", "新密碼不可與預設密碼相同 (The new password must not be the default password.)");
+        }
+
+        if (!string.Equals(newPassword, confirmNewPassword, StringComparison.Ordinal))
+        {
+            return PasswordError("passwordMismatch", "新密碼與確認新密碼不一致 (The new password and its confirmation do not match.)");
+        }
+
+        return null;
     }
 
     private BadRequestObjectResult PasswordError(string code, string message) => BadRequest(new { code, message });
@@ -187,6 +283,8 @@ public class AuthController(IAuthRepository repository, IJwtTokenService tokenSe
             RoleIds = await repository.GetRoleIdsAsync(credential.UserId),
         };
     }
+
+    private static byte[] Sha256(string password) => SHA256.HashData(Encoding.UTF8.GetBytes(password));
 
     /// <summary>Compares the stored hex hash (either case) with the supplied hash in constant time.</summary>
     private static bool HashMatches(string storedHex, byte[] suppliedHash)

@@ -45,6 +45,18 @@
   color: #dc2626;
 }
 
-.login-btn ::ng-deep .p-button {
+.intro {
+  margin: 0;
+  line-height: 1.5;
+  color: #4b5563;
+}
+
+.hint {
+  color: #6b7280;
+}
+
+.login-btn ::ng-deep .p-button,
+.change-password-btn ::ng-deep .p-button,
+.back-to-login-btn ::ng-deep .p-button {
   width: 100%;
 }

@@ -54,7 +54,8 @@ public sealed class AuthEndpointTests : IDisposable
         var body = await response.Content.ReadAsStringAsync();
 
         using var json = System.Text.Json.JsonDocument.Parse(body);
-        Assert.Equal(["userId", "userName", "accessToken"], json.RootElement.EnumerateObject().Select(p => p.Name));
+        Assert.Equal(["userId", "userName", "accessToken", "mustChangePassword"], json.RootElement.EnumerateObject().Select(p => p.Name));
+        Assert.False(json.RootElement.GetProperty("mustChangePassword").GetBoolean());
         Assert.DoesNotContain("passwordHash", body, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain(FakeAuthRepository.AliceHash, body, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain(FakeAuthRepository.AlicePassword, body);
@@ -71,6 +72,97 @@ public sealed class AuthEndpointTests : IDisposable
         var response = await LoginAsync(Bob, FakeAuthRepository.BobPassword);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    // ---------- Default password: must change it before signing in ----------
+
+    [Fact]
+    public async Task Login_DefaultPassword_Returns200MustChangePasswordWithoutToken()
+    {
+        UseDefaultPassword(Alice);
+
+        var response = await LoginAsync(Alice, FakeSysConfigRepository.DefaultPassword);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        using var json = System.Text.Json.JsonDocument.Parse(body);
+        Assert.Equal(["userId", "userName", "mustChangePassword"], json.RootElement.EnumerateObject().Select(p => p.Name));
+        Assert.Equal(Alice, json.RootElement.GetProperty("userId").GetString());
+        Assert.Equal("Alice Chen", json.RootElement.GetProperty("userName").GetString());
+        Assert.True(json.RootElement.GetProperty("mustChangePassword").GetBoolean());
+        Assert.DoesNotContain("passwordHash", body, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(DefaultPasswordProvider.Sha256Hex(FakeSysConfigRepository.DefaultPassword), body, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Login_DefaultPasswordStoredInLowerCaseHex_StillMustChangePassword()
+    {
+        UseDefaultPassword(Alice, lowerCase: true);
+
+        var response = await LoginAsync(Alice, FakeSysConfigRepository.DefaultPassword);
+
+        var profile = await response.Content.ReadFromJsonAsync<LoginResponse>();
+        Assert.True(profile!.MustChangePassword);
+        Assert.Null(profile.AccessToken);
+    }
+
+    [Fact]
+    public async Task Login_AfterDefaultPasswordChanged_UserStillOnOldDefault_MustChangePassword()
+    {
+        // The stored hash is compared with the *current* default password, read at runtime.
+        const string newDefault = "N3w-Default!";
+        SysConfig.Values["appConfig"] =
+            $$"""{"defaultPassword":"{{newDefault}}","symmetricSecurityKey":"{{FakeSysConfigRepository.SymmetricSecurityKey}}"}""";
+        Auth.Users.Single(u => u.UserId == Alice).PasswordHash = DefaultPasswordProvider.Sha256Hex(newDefault);
+
+        var response = await LoginAsync(Alice, newDefault);
+
+        var profile = await response.Content.ReadFromJsonAsync<LoginResponse>();
+        Assert.True(profile!.MustChangePassword);
+        Assert.Null(profile.AccessToken);
+    }
+
+    [Fact]
+    public async Task Login_DefaultPassword_WrongPassword_Returns401()
+    {
+        UseDefaultPassword(Alice);
+
+        var response = await LoginAsync(Alice, "wrong-password");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal("""{"message":"Invalid credentials."}""", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Login_DefaultPassword_InactiveUser_Returns401()
+    {
+        UseDefaultPassword(Carol);
+
+        var response = await LoginAsync(Carol, FakeSysConfigRepository.DefaultPassword);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal("""{"message":"Invalid credentials."}""", await response.Content.ReadAsStringAsync());
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("""{"symmetricSecurityKey":"test-only-jwt-signing-key-0123456789-abcdef"}""")]
+    [InlineData("""{"defaultPassword":"","symmetricSecurityKey":"test-only-jwt-signing-key-0123456789-abcdef"}""")]
+    [InlineData("not json")]
+    public async Task Login_DefaultPasswordNotConfigured_Returns500WithoutToken(string? appConfig)
+    {
+        if (appConfig is null)
+        {
+            SysConfig.Values.Remove("appConfig");
+        }
+        else
+        {
+            SysConfig.Values["appConfig"] = appConfig;
+        }
+
+        var response = await LoginAsync(Alice, FakeAuthRepository.AlicePassword);
+
+        await ExceptionHandlingTests.AssertGenericErrorAsync(response);
     }
 
     // ---------- Token ----------
@@ -118,7 +210,8 @@ public sealed class AuthEndpointTests : IDisposable
     public async Task Login_SigningKeyIsReadAtRuntime()
     {
         const string rotatedKey = "rotated-signing-key-0123456789-abcdefghij";
-        SysConfig.Values["appConfig"] = $$"""{"symmetricSecurityKey":"{{rotatedKey}}"}""";
+        SysConfig.Values["appConfig"] =
+            $$"""{"defaultPassword":"{{FakeSysConfigRepository.DefaultPassword}}","symmetricSecurityKey":"{{rotatedKey}}"}""";
 
         var accessToken = await LoginTokenAsync(Alice, FakeAuthRepository.AlicePassword);
 
@@ -173,6 +266,15 @@ public sealed class AuthEndpointTests : IDisposable
     }
 
     // ---------- helpers ----------
+
+    private FakeAuthRepository Auth =>
+        (FakeAuthRepository)_factory.Services.GetRequiredService<IAuthRepository>();
+
+    private void UseDefaultPassword(string userId, bool lowerCase = false)
+    {
+        var hash = DefaultPasswordProvider.Sha256Hex(FakeSysConfigRepository.DefaultPassword);
+        Auth.Users.Single(u => u.UserId == userId).PasswordHash = lowerCase ? hash.ToLowerInvariant() : hash;
+    }
 
     private Task<HttpResponseMessage> LoginAsync(string userId, string password) =>
         _client.PostAsJsonAsync(LoginUrl, new { userId, password });

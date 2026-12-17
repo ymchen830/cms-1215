@@ -35,7 +35,7 @@ public class AuthRepository(IDbConnectionFactory connectionFactory, IRowAuditWri
         return await UpdateAppUserAsync(connection, userId, sql, new { UserId = userId, UserName = userName });
     }
 
-    public async Task<bool> UpdatePasswordAsync(string userId, string passwordHash)
+    public async Task<bool> UpdatePasswordAsync(string userId, string passwordHash, string? auditUserName = null)
     {
         const string sql = """
             UPDATE dbo.AppUser
@@ -45,11 +45,12 @@ public class AuthRepository(IDbConnectionFactory connectionFactory, IRowAuditWri
             """;
 
         using var connection = connectionFactory.CreateConnection();
-        return await UpdateAppUserAsync(connection, userId, sql, new { UserId = userId, PasswordHash = passwordHash });
+        return await UpdateAppUserAsync(connection, userId, sql, new { UserId = userId, PasswordHash = passwordHash }, auditUserName);
     }
 
     /// <summary>Runs an UPDATE of dbo.AppUser and writes its RowAudit row in the same transaction.</summary>
-    private async Task<bool> UpdateAppUserAsync(System.Data.IDbConnection connection, string userId, string sql, object parameters)
+    private async Task<bool> UpdateAppUserAsync(
+        System.Data.IDbConnection connection, string userId, string sql, object parameters, string? auditUserName = null)
     {
         using var transaction = await connection.OpenTransactionAsync();
         var before = await AppUserRepository.GetByIdAsync(connection, userId, transaction);
@@ -59,7 +60,7 @@ public class AuthRepository(IDbConnectionFactory connectionFactory, IRowAuditWri
         }
 
         var after = (await AppUserRepository.GetByIdAsync(connection, userId, transaction))!;
-        await audit.LogUpdateAsync(transaction, AppUserRepository.TableName, before, after);
+        await audit.LogUpdateAsync(transaction, AppUserRepository.TableName, before, after, auditUserName);
         transaction.Commit();
         return true;
     }
