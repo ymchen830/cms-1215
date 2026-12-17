@@ -4,9 +4,16 @@ const { buildReport } = require('./report');
 const REQUIRED_ENV = ['CMS_API_URL', 'CMS_API_KEY', 'CMS_USER_ID'];
 const HTTP_TIMEOUT_MS = 10000; // stays well inside the hook timeout set in settings.json
 
+/** text without the trailing characters that are in chars (a loop, not a regex: no backtracking) */
+function trimEnd(text, chars) {
+  let end = text.length;
+  while (end > 0 && chars.includes(text[end - 1])) end--;
+  return text.slice(0, end);
+}
+
 /** "http://host:5000", "http://host:5000/" or "http://host:5000/api" -> the report endpoint */
 function endpoint(apiUrl) {
-  const base = apiUrl.trim().replace(/\/+$/, '').replace(/\/api$/i, '');
+  const base = trimEnd(apiUrl.trim(), '/').replace(/\/api$/i, '');
   return base + '/api/agent-token-sessions';
 }
 

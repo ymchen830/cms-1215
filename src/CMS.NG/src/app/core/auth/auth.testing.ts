@@ -7,7 +7,7 @@ export function makeTestToken(payload: Record<string, unknown>): string {
     btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(value))))
       .replace(/\+/g, '-')
       .replace(/\//g, '_')
-      .replace(/=+$/, '');
+      .replace(/={1,2}$/, ''); // base64 padding is at most two '='
   return `${encode({ alg: 'HS256', typ: 'JWT' })}.${encode(payload)}.test-signature`;
 }
 
