@@ -8,6 +8,7 @@
   <div class="actions">
     <p-button class="back-btn" icon="pi pi-arrow-left" label="返回" severity="secondary" (onClick)="back()" />
     @if (course()) {
+      <p-button class="print-btn" icon="pi pi-print" label="列印／存成 PDF" severity="secondary" (onClick)="print()" />
       <p-button class="edit-btn" icon="pi pi-pencil" label="編輯" (onClick)="edit()" />
     }
   </div>
@@ -141,4 +142,7 @@
 
     </dl>
   </div>
+
+  <!-- Customer copy for 列印／存成 PDF: only this sheet is printed (see course-detail.scss). -->
+  <app-course-print-sheet class="print-only" [course]="c" [qrDataUrl]="qrDataUrl()" [loadedAt]="loadedAt()" />
 }

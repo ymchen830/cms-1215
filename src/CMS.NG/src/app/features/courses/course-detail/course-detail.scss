@@ -46,3 +46,19 @@
 .state {
   color: var(--app-text-muted);
 }
+
+.print-only {
+  display: none;
+}
+
+/* 列印／存成 PDF: print only the customer DM (CoursePrintSheet), never the detail cards. */
+@media print {
+  .page-header,
+  .card {
+    display: none;
+  }
+
+  .print-only {
+    display: block;
+  }
+}

@@ -1,0 +1,62 @@
+@let c = course();
+<header class="brand">
+  <span class="brand-name">{{ brandName }} 課程簡介</span>
+  <span class="brand-partner" data-print-field="partner">{{ c.partner.name }} 原廠課程</span>
+</header>
+
+<section class="hero">
+  <div class="titles">
+    <h1 data-print-field="title">{{ c.title }}</h1>
+    @if (!isEmpty(c.officialTitle)) {
+      <p class="official-title" data-print-field="officialTitle">{{ c.officialTitle }}</p>
+    }
+  </div>
+  <figure class="qr">
+    @if (qrDataUrl(); as qr) {
+      <img class="print-qr-image" data-print-field="qrCode" [src]="qr" [alt]="c.courseId" />
+    }
+    <figcaption>
+      <span class="course-code" data-print-field="courseId">{{ c.courseId }}</span>
+      @if (qrDataUrl()) {
+        <span class="scan-hint">掃描看課程網頁</span>
+      }
+    </figcaption>
+  </figure>
+</section>
+
+<!-- Hour, list price and credits are NOT NULL DEFAULT 0 in the database: 0 means "not set" and is not printed. -->
+@if (c.hour || c.listPrice || c.learningCredit) {
+  <dl class="facts">
+    @if (c.hour) {
+      <div class="fact">
+        <dt>時數</dt>
+        <dd data-print-field="hour">{{ c.hour }} 小時</dd>
+      </div>
+    }
+    @if (c.listPrice) {
+      <div class="fact">
+        <dt>定價</dt>
+        <dd data-print-field="listPrice">NT${{ c.listPrice | number: '1.0-0' }}</dd>
+      </div>
+    }
+    @if (c.learningCredit) {
+      <div class="fact">
+        <dt>點數</dt>
+        <dd data-print-field="learningCredit">{{ c.learningCredit | number: '1.1-1' }}</dd>
+      </div>
+    }
+  </dl>
+}
+
+@for (section of sections; track section.field) {
+  @if (!isEmpty(c[section.field])) {
+    <section class="block">
+      <h2>{{ section.label }}</h2>
+      <p class="text" [attr.data-print-field]="section.field">{{ c[section.field] }}</p>
+    </section>
+  }
+}
+
+@if (loadedAt(); as at) {
+  <footer class="data-date">資料日期：{{ at | date: 'yyyy/MM/dd HH:mm' }}</footer>
+}

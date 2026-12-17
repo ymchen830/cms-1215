@@ -6,11 +6,12 @@ import { ButtonModule } from 'primeng/button';
 import { TagModule } from 'primeng/tag';
 import { RowAuditBadgeComponent } from '../../../core/row-audit/row-audit-badge';
 import { Course } from '../course.model';
+import { CoursePrintSheet } from '../course-print-sheet/course-print-sheet';
 import { CourseService } from '../course.service';
 
 @Component({
   selector: 'app-course-detail',
-  imports: [DecimalPipe, RouterLink, ButtonModule, TagModule, RowAuditBadgeComponent],
+  imports: [DecimalPipe, RouterLink, ButtonModule, TagModule, RowAuditBadgeComponent, CoursePrintSheet],
   templateUrl: './course-detail.html',
   styleUrl: './course-detail.scss',
 })
@@ -24,12 +25,15 @@ export class CourseDetail implements OnInit {
   readonly notFound = signal(false);
   /** PNG data URL of the course's QR code; null until generated. */
   readonly qrDataUrl = signal<string | null>(null);
+  /** When the course was read from the API; printed as the 資料日期 on the PDF. */
+  readonly loadedAt = signal<Date | null>(null);
 
   ngOnInit(): void {
     const id = this.route.snapshot.paramMap.get('id') ?? '';
     this.service.getById(id).subscribe({
       next: (course) => {
         this.course.set(course);
+        this.loadedAt.set(new Date());
         void this.generateQr(course);
         this.loading.set(false);
       },
@@ -61,6 +65,11 @@ export class CourseDetail implements OnInit {
     a.href = href;
     a.download = `${course.courseId}.png`;
     a.click();
+  }
+
+  /** Opens the browser's print dialog (save as PDF); only the CoursePrintSheet DM is printed. */
+  print(): void {
+    window.print();
   }
 
   back(): void {
