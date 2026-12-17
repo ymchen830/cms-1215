@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { environment } from '@env/environment';
-import { AppUser, AppUserRequest } from './app-user.model';
+import { AppUser, AppUserLookup, AppUserRequest } from './app-user.model';
 import { AppUserService } from './app-user.service';
 
 describe('AppUserService', () => {
@@ -43,6 +43,18 @@ describe('AppUserService', () => {
     req.flush([alice]);
 
     expect(result).toEqual([alice]);
+  });
+
+  it('getLookup() GETs /lookups/appUsers', () => {
+    const lookup = [{ userId: 'alice@example.com', userName: 'Alice Chen' }];
+    let result: AppUserLookup[] | undefined;
+    service.getLookup().subscribe((users) => (result = users));
+
+    const req = http.expectOne(`${environment.apiUrl}/lookups/appUsers`);
+    expect(req.request.method).toBe('GET');
+    req.flush(lookup);
+
+    expect(result).toEqual(lookup);
   });
 
   it('query() POSTs the filter to /appUsers/query', () => {

@@ -11,7 +11,7 @@ import { SelectModule } from 'primeng/select';
 import { TableModule } from 'primeng/table';
 import { TagModule } from 'primeng/tag';
 import { isServerError } from '../../../core/http/server-error';
-import { AppUser } from '../../app-users/app-user.model';
+import { AppUserLookup } from '../../app-users/app-user.model';
 import { AppUserService } from '../../app-users/app-user.service';
 import { formatDate, parseDate } from '../../courses/course-date';
 import { AgentTokenDaily, AgentTokenDailyQuery } from '../agent-token-daily.model';
@@ -44,9 +44,9 @@ interface DraftFilters {
 export interface AgentTokenDailyTotals {
   tokensIn: number;
   tokensOut: number;
-  /** Sum of the known costs; null when no row has a known cost. */
+  /** Sum of the known costs; null when no row has a known cost (shown as 未知). */
   cost: number | null;
-  /** True when at least one row's cost is unknown. */
+  /** True when some, but not all, rows have an unknown cost (shown as 部分未知). */
   costPartlyUnknown: boolean;
 }
 
@@ -74,7 +74,7 @@ export function sumTotals(rows: AgentTokenDaily[]): AgentTokenDailyTotals {
     tokensIn: rows.reduce((sum, r) => sum + r.tokensIn, 0),
     tokensOut: rows.reduce((sum, r) => sum + r.tokensOut, 0),
     cost: known.length ? known.reduce((sum, r) => sum + (r.cost ?? 0), 0) : null,
-    costPartlyUnknown: known.length < rows.length,
+    costPartlyUnknown: known.length > 0 && known.length < rows.length,
   };
 }
 
@@ -99,9 +99,10 @@ export class AgentTokenDailyList implements OnInit {
   private readonly userService = inject(AppUserService);
   private readonly messages = inject(MessageService);
 
-  readonly rowsData = signal<AgentTokenDaily[]>([]);
+  /** The rows the current filters return (all pages). */
+  readonly usageRows = signal<AgentTokenDaily[]>([]);
   readonly loading = signal(false);
-  readonly totals = computed(() => sumTotals(this.rowsData()));
+  readonly totals = computed(() => sumTotals(this.usageRows()));
 
   /** Filters currently applied to the list. */
   filters: AgentTokenDailyQuery = emptyFilters();
@@ -136,11 +137,11 @@ export class AgentTokenDailyList implements OnInit {
     this.loading.set(true);
     this.service.query(this.filters).subscribe({
       next: (rows) => {
-        this.rowsData.set(rows);
+        this.usageRows.set(rows);
         this.loading.set(false);
       },
       error: (err: HttpErrorResponse) => {
-        this.rowsData.set([]);
+        this.usageRows.set([]);
         this.loading.set(false);
         if (!isServerError(err)) {
           this.messages.add({ severity: 'error', summary: '載入失敗', detail: '無法取得 Agent Token 用量' });
@@ -192,8 +193,8 @@ export class AgentTokenDailyList implements OnInit {
   }
 
   private loadLookups(): void {
-    this.userService.getAll().subscribe({
-      next: (users: AppUser[]) => {
+    this.userService.getLookup().subscribe({
+      next: (users: AppUserLookup[]) => {
         this.userOptionList = users.map((u) => ({ pkid: u.userId, label: `${u.userName} (${u.userId})` }));
       },
       error: () => {

@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '@env/environment';
-import { AppUser, AppUserQuery, AppUserRequest } from './app-user.model';
+import { AppUser, AppUserLookup, AppUserQuery, AppUserRequest } from './app-user.model';
 
 @Injectable({ providedIn: 'root' })
 export class AppUserService {
@@ -19,6 +19,11 @@ export class AppUserService {
 
   getById(userId: string): Observable<AppUser> {
     return this.http.get<AppUser>(`${this.baseUrl}/${encodeURIComponent(userId)}`);
+  }
+
+  /** Slim list of every user for dropdowns (Admin only). */
+  getLookup(): Observable<AppUserLookup[]> {
+    return this.http.get<AppUserLookup[]>(`${environment.apiUrl}/lookups/appUsers`);
   }
 
   create(request: AppUserRequest): Observable<AppUser> {
