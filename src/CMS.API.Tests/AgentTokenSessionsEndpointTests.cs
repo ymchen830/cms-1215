@@ -61,6 +61,30 @@ public sealed class AgentTokenSessionsEndpointTests : IDisposable
         Assert.All(rows, r => Assert.Null(r.Cost)); // costs come with ticket #9
     }
 
+    // ---------- 1-hour cache writes ----------
+
+    [Fact]
+    public async Task Submit_StoresTheOneHourPartOfTheCacheWrites()
+    {
+        var response = await _client.PostAsJsonAsync(Url, Report(items:
+            [new { usageDate = "2026-12-01", model = "claude-opus-5-5", inputTokens = 10, outputTokens = 20, cacheWriteTokens = 300, cacheWrite1hTokens = 200, cacheReadTokens = 4000 }]));
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        var row = Assert.Single(Rows);
+        Assert.Equal((4310L, 300L, 200L), (row.TokensIn, row.CacheWriteTokens, row.CacheWrite1hTokens));
+    }
+
+    [Fact]
+    public async Task Submit_WithoutOneHourCacheWrites_StoresZero()
+    {
+        var body = new StringContent($$"""{"sessionId":"s","userId":"{{ActiveUser}}","project":"p","items":[{{ValidItemJson}}]}""", System.Text.Encoding.UTF8, "application/json");
+
+        var response = await _client.PostAsync(Url, body);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(0L, Assert.Single(Rows).CacheWrite1hTokens);
+    }
+
     // ---------- API key ----------
 
     [Theory]
@@ -117,6 +141,31 @@ public sealed class AgentTokenSessionsEndpointTests : IDisposable
         // the input tokens together are more than a bigint holds
         """{"sessionId":"s","userId":"alice@example.com","project":"p","items":[{"usageDate":"2026-12-01","model":"m","inputTokens":9223372036854775807,"outputTokens":1,"cacheWriteTokens":1,"cacheReadTokens":0}]}""",
     };
+
+    [Theory]
+    [InlineData(-1)]  // negative
+    [InlineData(301)] // more than the cache writes
+    public async Task Submit_WithOneHourCacheWritesOutOfRange_Returns400_AndStoresNothing(long cacheWrite1h)
+    {
+        var response = await _client.PostAsJsonAsync(Url, Report(items:
+        [
+            Item(model: "fine"),
+            new { usageDate = "2026-12-01", model = "claude-opus-5-5", inputTokens = 10, outputTokens = 20, cacheWriteTokens = 300, cacheWrite1hTokens = cacheWrite1h, cacheReadTokens = 4000 },
+        ]));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Empty(Rows);
+    }
+
+    [Fact]
+    public async Task Submit_WithAllCacheWritesInTheOneHourCache_Succeeds()
+    {
+        var response = await _client.PostAsJsonAsync(Url, Report(items:
+            [new { usageDate = "2026-12-01", model = "claude-opus-5-5", inputTokens = 0, outputTokens = 0, cacheWriteTokens = 300, cacheWrite1hTokens = 300, cacheReadTokens = 0 }]));
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(300L, Assert.Single(Rows).CacheWrite1hTokens);
+    }
 
     private const string ValidItemJson = """{"usageDate":"2026-12-01","model":"m","inputTokens":1,"outputTokens":1,"cacheWriteTokens":1,"cacheReadTokens":1}""";
 
