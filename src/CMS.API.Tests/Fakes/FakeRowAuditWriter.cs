@@ -14,7 +14,7 @@ public class FakeRowAuditWriter : IRowAuditWriter
         return Task.CompletedTask;
     }
 
-    public Task LogUpdateAsync<T>(IDbTransaction transaction, string tableName, T before, T after) where T : class
+    public Task LogUpdateAsync<T>(IDbTransaction transaction, string tableName, T before, T after, string? userName = null) where T : class
     {
         lock (Calls) Calls.Add(("Update", tableName, after));
         return Task.CompletedTask;

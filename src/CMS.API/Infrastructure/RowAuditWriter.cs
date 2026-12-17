@@ -32,9 +32,9 @@ public class RowAuditWriter(IHttpContextAccessor httpContextAccessor) : IRowAudi
     public Task LogInsertAsync<T>(IDbTransaction transaction, string tableName, T entity) where T : class =>
         InsertAsync(transaction, BuildInsert(tableName, entity));
 
-    public Task LogUpdateAsync<T>(IDbTransaction transaction, string tableName, T before, T after) where T : class
+    public Task LogUpdateAsync<T>(IDbTransaction transaction, string tableName, T before, T after, string? userName = null) where T : class
     {
-        var row = BuildUpdate(tableName, before, after);
+        var row = BuildUpdate(tableName, before, after, userName);
         // Nothing changed: an audit row saying "no columns" is just noise, so skip it.
         return string.IsNullOrEmpty(row.ActionDesc) ? Task.CompletedTask : InsertAsync(transaction, row);
     }
@@ -50,10 +50,11 @@ public class RowAuditWriter(IHttpContextAccessor httpContextAccessor) : IRowAudi
     public RowAudit BuildDelete<T>(string tableName, T entity) where T : class =>
         Build(tableName, RowAuditActions.Delete, entity, GetFirstStringValue(entity));
 
-    public RowAudit BuildUpdate<T>(string tableName, T before, T after) where T : class =>
-        Build(tableName, RowAuditActions.Update, after, string.Join(",", GetChangedPropertyNames(before, after)));
+    /// <summary>&lt;paramref name="userName"/&gt; overrides the current request's user as the operator.</summary>
+    public RowAudit BuildUpdate<T>(string tableName, T before, T after, string? userName = null) where T : class =>
+        Build(tableName, RowAuditActions.Update, after, string.Join(",", GetChangedPropertyNames(before, after)), userName);
 
-    private RowAudit Build(string tableName, string actionType, object entity, string? actionDesc)
+    private RowAudit Build(string tableName, string actionType, object entity, string? actionDesc, string? userName = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(tableName);
         ArgumentNullException.ThrowIfNull(entity);
@@ -61,7 +62,7 @@ public class RowAuditWriter(IHttpContextAccessor httpContextAccessor) : IRowAudi
         return new RowAudit
         {
             TableName = tableName,
-            UserName = Truncate(GetCurrentUserName(), UserNameMaxLength)!,
+            UserName = Truncate(string.IsNullOrWhiteSpace(userName) ? GetCurrentUserName() : userName.Trim(), UserNameMaxLength)!,
             PrimaryKeyValues = Truncate(GetPrimaryKeyValue(entity), PrimaryKeyMaxLength)!,
             ActionType = actionType,
             ActionDesc = Truncate(actionDesc, ActionDescMaxLength),

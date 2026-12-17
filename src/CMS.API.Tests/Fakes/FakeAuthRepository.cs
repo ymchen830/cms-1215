@@ -37,8 +37,12 @@ public class FakeAuthRepository : IAuthRepository
     /// <summary>PasswordUpdatedTime per UserId, set by <see cref="UpdatePasswordAsync"/> (GETDATE() in SQL).</summary>
     public Dictionary<string, DateTime> PasswordUpdatedTimes { get; } = new(StringComparer.OrdinalIgnoreCase);
 
-    public Task<bool> UpdatePasswordAsync(string userId, string passwordHash)
+    /// <summary>Every UpdatePasswordAsync call's auditUserName (null = the request's user), in call order.</summary>
+    public List<string?> PasswordAuditUserNames { get; } = [];
+
+    public Task<bool> UpdatePasswordAsync(string userId, string passwordHash, string? auditUserName = null)
     {
+        PasswordAuditUserNames.Add(auditUserName);
         var user = Users.FirstOrDefault(u => string.Equals(u.UserId, userId, StringComparison.OrdinalIgnoreCase));
         if (user is not null)
         {
