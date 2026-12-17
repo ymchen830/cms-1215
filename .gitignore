@@ -17,3 +17,7 @@ Thumbs.db
 
 # Claude Code worktrees (separate git checkouts)
 .claude/worktrees/
+
+# SonarQube scanner working folders
+.sonarqube/
+.scannerwork/
