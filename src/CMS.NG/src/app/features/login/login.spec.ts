@@ -100,6 +100,110 @@ describe('Login', () => {
     expect(router.navigateByUrl).not.toHaveBeenCalled();
   });
 
+  // ---------- Step 2: the default password must be changed first ----------
+
+  const DEFAULT_PASSWORD = 'Def@ult-Pa55';
+
+  /** Signs in with the default password; the API answers mustChangePassword without a token. */
+  const loginWithDefaultPassword = async (returnUrl?: string) => {
+    await create(returnUrl);
+    fillAndSubmit('alice@example.com', DEFAULT_PASSWORD);
+    http
+      .expectOne(LOGIN_URL)
+      .flush({ userId: 'alice@example.com', userName: 'Alice Chen', mustChangePassword: true });
+    fixture.detectChanges();
+  };
+
+  const setStep2 = (newPassword: string, confirmNewPassword: string) => {
+    const form = fixture.componentInstance.passwordForm;
+    form.setValue({ newPassword, confirmNewPassword });
+    form.markAllAsTouched();
+    fixture.detectChanges();
+  };
+
+  const submitButton = () => el().querySelector('.change-password-btn button') as HTMLButtonElement;
+
+  it('on mustChangePassword stores no session, does not navigate and shows step 2', async () => {
+    await loginWithDefaultPassword('/courses');
+
+    expect(sessionStorage.getItem(AUTH_STORAGE_KEY)).toBeNull();
+    expect(sessionStorage.length).toBe(0);
+    expect(localStorage.length).toBe(0);
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+
+    const text = el().textContent!;
+    expect(text).toContain('首次登入請變更密碼');
+    expect(text).toContain('您目前使用的是系統預設密碼，請先設定新密碼才能繼續使用系統。');
+    expect(el().querySelector('#newPassword')).not.toBeNull();
+    expect(el().querySelector('#confirmNewPassword')).not.toBeNull();
+    expect(text).toContain('新密碼');
+    expect(text).toContain('確認新密碼');
+    expect(text).toContain('密碼長度至少需 8 碼');
+    expect(el().querySelector('.back-to-login-btn')?.textContent).toContain('返回登入');
+    expect(el().querySelector('.change-password-btn')?.textContent).toContain('變更密碼並登入');
+    // step 1 is gone
+    expect(el().querySelector('#userId')).toBeNull();
+    expect(el().querySelector('.login-btn')).toBeNull();
+  });
+
+  it('step 2 keeps the 變更密碼並登入 button disabled', async () => {
+    await loginWithDefaultPassword();
+
+    setStep2('N3w-Passw0rd!', 'N3w-Passw0rd!');
+
+    expect(submitButton().disabled).toBeTrue();
+    submitButton().click();
+    http.expectNone(() => true);
+  });
+
+  it('step 2 shows required errors', async () => {
+    await loginWithDefaultPassword();
+
+    setStep2('', '');
+
+    expect(el().textContent).toContain('新密碼為必填');
+    expect(el().textContent).toContain('確認新密碼為必填');
+  });
+
+  it('step 2 shows the complexity error for a weak new password', async () => {
+    await loginWithDefaultPassword();
+
+    setStep2('abcdefgh', '');
+
+    expect(el().querySelector('.complexity-error')?.textContent).toContain('密碼長度至少需 8 碼');
+  });
+
+  it('step 2 shows an error when the confirmation does not match', async () => {
+    await loginWithDefaultPassword();
+
+    setStep2('N3w-Passw0rd!', 'N3w-Passw0rd?');
+
+    expect(el().querySelector('.mismatch-error')?.textContent).toContain('新密碼與確認新密碼不一致');
+  });
+
+  it('返回登入 goes back to step 1 and clears the passwords', async () => {
+    await loginWithDefaultPassword();
+    setStep2('N3w-Passw0rd!', 'N3w-Passw0rd!');
+
+    (el().querySelector('.back-to-login-btn button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(el().textContent).not.toContain('首次登入請變更密碼');
+    expect(el().querySelector('.login-btn')).not.toBeNull();
+    expect(fixture.componentInstance.form.controls.password.value).toBe('');
+    expect(fixture.componentInstance.passwordForm.getRawValue()).toEqual({ newPassword: '', confirmNewPassword: '' });
+    expect(sessionStorage.length).toBe(0);
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it('keeps the user id and password out of the URL and storage', async () => {
+    await loginWithDefaultPassword();
+
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+    expect(JSON.stringify({ ...sessionStorage })).not.toContain(DEFAULT_PASSWORD);
+    expect(JSON.stringify({ ...localStorage })).not.toContain(DEFAULT_PASSWORD);
+  });
+
   it('skips the form when already signed in', async () => {
     storeTestProfile(['User']);
 

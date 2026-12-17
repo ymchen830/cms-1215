@@ -2,7 +2,14 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 import { environment } from '@env/environment';
-import { AuthProfile, ChangePasswordRequest, LoginRequest, UpdateProfileRequest, UserProfile } from './auth.model';
+import {
+  AuthProfile,
+  ChangePasswordRequest,
+  LoginRequest,
+  LoginResponse,
+  UpdateProfileRequest,
+  UserProfile,
+} from './auth.model';
 
 /** sessionStorage key holding the signed-in AuthProfile (JSON). */
 export const AUTH_STORAGE_KEY = 'cms.auth';
@@ -32,9 +39,16 @@ export class AuthService {
   /** RoleIds from the access token's "role" claim(s). */
   readonly roles = computed(() => rolesFromToken(this.profileState()?.accessToken));
 
-  login(request: LoginRequest): Observable<AuthProfile> {
-    return this.http.post<AuthProfile>(LOGIN_URL, request).pipe(
+  /**
+   * Signs in. When the API answers mustChangePassword (no token), nothing is stored and the user stays
+   * signed out; the caller decides what to show.
+   */
+  login(request: LoginRequest): Observable<LoginResponse> {
+    return this.http.post<LoginResponse>(LOGIN_URL, request).pipe(
       tap((response) => {
+        if (response.mustChangePassword || !response.accessToken) {
+          return;
+        }
         const profile: AuthProfile = {
           userId: response.userId,
           userName: response.userName,

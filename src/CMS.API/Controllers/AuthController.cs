@@ -12,7 +12,10 @@ namespace CMS.API.Controllers;
 [ApiController]
 [Route("api/auth")]
 [Produces("application/json")]
-public class AuthController(IAuthRepository repository, IJwtTokenService tokenService) : ControllerBase
+public class AuthController(
+    IAuthRepository repository,
+    IJwtTokenService tokenService,
+    IDefaultPasswordProvider defaultPassword) : ControllerBase
 {
     private const string InvalidCredentials = "Invalid credentials.";
     private const int UserNameMaxLength = 200;
@@ -20,6 +23,8 @@ public class AuthController(IAuthRepository repository, IJwtTokenService tokenSe
     /// <summary>
     /// Checks UserId (exact match), IsActive and SHA-256(password) against dbo.AppUser and, on success,
     /// returns the user profile with a 24-hour JWT access token. Any failed check gives the same 401.
+    /// If the stored hash is the current system default password, no token is issued: the response is
+    /// <c>{ userId, userName, mustChangePassword: true }</c> and the user must set a new password first.
     /// </summary>
     [HttpPost("login")]
     [AllowAnonymous]
@@ -47,7 +52,19 @@ public class AuthController(IAuthRepository repository, IJwtTokenService tokenSe
             return Unauthorized(new { message = InvalidCredentials });
         }
 
-        var roleIds = await repository.GetRoleIdsAsync(credential!.UserId);
+        // Read the default password at runtime: a misconfigured default is a 500, as for the signing key.
+        var defaultHash = Convert.FromHexString(await defaultPassword.GetPasswordHashAsync());
+        if (HashMatches(credential!.PasswordHash, defaultHash))
+        {
+            return Ok(new LoginResponse
+            {
+                UserId = credential.UserId,
+                UserName = credential.UserName,
+                MustChangePassword = true,
+            });
+        }
+
+        var roleIds = await repository.GetRoleIdsAsync(credential.UserId);
 
         var accessToken = await tokenService.CreateAccessTokenAsync(credential.UserId, credential.UserName, roleIds);
 
@@ -56,6 +73,7 @@ public class AuthController(IAuthRepository repository, IJwtTokenService tokenSe
             UserId = credential.UserId,
             UserName = credential.UserName,
             AccessToken = accessToken,
+            MustChangePassword = false,
         });
     }
 
