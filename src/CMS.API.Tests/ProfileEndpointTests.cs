@@ -14,6 +14,8 @@ namespace CMS.API.Tests;
 /// </summary>
 public sealed class ProfileEndpointTests : IDisposable
 {
+    private static readonly string[] AdminOnly = ["Admin"];
+
     private const string ProfileUrl = "/api/Auth/profile";
     private const string Alice = "alice@example.com";
     private const string Bob = "bob@example.com";
@@ -101,7 +103,7 @@ public sealed class ProfileEndpointTests : IDisposable
     public async Task UpdateProfile_IgnoresRolesAndIsActiveInTheBody()
     {
         var response = await SendAsync(HttpMethod.Put, TokenFor(Bob),
-            new { userName = "Bob Lin 2", roleIds = new[] { "Admin" }, isActive = false });
+            new { userName = "Bob Lin 2", roleIds = AdminOnly, isActive = false });
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var profile = await response.Content.ReadFromJsonAsync<UserProfile>();

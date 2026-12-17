@@ -9,6 +9,11 @@ namespace CMS.API.Tests;
 /// <summary>Endpoint tests for PUT /api/menuGroups/order and /api/menuItems/order. The menu is in Fakes/FakeMenuStore.</summary>
 public sealed class MenuOrderEndpointTests : IDisposable
 {
+    private static readonly int[] GroupsReordered = [2, 4, 1, 3];
+    private static readonly int[] AdminItemsReversed = [7, 6, 5];
+    private static readonly int[] MenuEditorFirst = [9, 2, 3, 4];
+    private static readonly int[] AdminItemsWithMovedOne = [6, 7, 5];
+
     private const string GroupsUrl = "/api/menuGroups";
     private const string ItemsUrl = "/api/menuItems";
 
@@ -37,7 +42,7 @@ public sealed class MenuOrderEndpointTests : IDisposable
     [Fact]
     public async Task Groups_AreSavedInTheOrderSent_TheProtectedAndInactiveOnesIncluded()
     {
-        var response = await _client.PutAsJsonAsync($"{GroupsUrl}/order", new { pkids = new[] { 2, 4, 1, 3 } });
+        var response = await _client.PutAsJsonAsync($"{GroupsUrl}/order", new { pkids = GroupsReordered });
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         Assert.Equal([(2, 1), (4, 2), (1, 3), (3, 4)], await GroupsAsync());
@@ -66,7 +71,7 @@ public sealed class MenuOrderEndpointTests : IDisposable
     {
         Store.BeforeWrite = () => Store.Groups.RemoveAll(g => g.Pkid == 4);
 
-        var response = await _client.PutAsJsonAsync($"{GroupsUrl}/order", new { pkids = new[] { 2, 4, 1, 3 } });
+        var response = await _client.PutAsJsonAsync($"{GroupsUrl}/order", new { pkids = GroupsReordered });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -78,7 +83,7 @@ public sealed class MenuOrderEndpointTests : IDisposable
     {
         var admin = await ItemsAsync(2);
 
-        var response = await _client.PutAsJsonAsync($"{ItemsUrl}/order", new { menuGroupPkid = 3, pkids = new[] { 7, 6, 5 } });
+        var response = await _client.PutAsJsonAsync($"{ItemsUrl}/order", new { menuGroupPkid = 3, pkids = AdminItemsReversed });
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         Assert.Equal([(7, 1), (6, 2), (5, 3)], await ItemsAsync(3));
@@ -88,7 +93,7 @@ public sealed class MenuOrderEndpointTests : IDisposable
     [Fact]
     public async Task Items_TheMenuEditorCanBeMoved()
     {
-        var response = await _client.PutAsJsonAsync($"{ItemsUrl}/order", new { menuGroupPkid = 2, pkids = new[] { 9, 2, 3, 4 } });
+        var response = await _client.PutAsJsonAsync($"{ItemsUrl}/order", new { menuGroupPkid = 2, pkids = MenuEditorFirst });
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         Assert.Equal([(9, 1), (2, 2), (3, 3), (4, 4)], await ItemsAsync(2));
@@ -118,7 +123,7 @@ public sealed class MenuOrderEndpointTests : IDisposable
     {
         Store.BeforeWrite = () => Store.Items.Single(i => i.Pkid == 5).MenuGroupPkid = 1;
 
-        var response = await _client.PutAsJsonAsync($"{ItemsUrl}/order", new { menuGroupPkid = 3, pkids = new[] { 6, 7, 5 } });
+        var response = await _client.PutAsJsonAsync($"{ItemsUrl}/order", new { menuGroupPkid = 3, pkids = AdminItemsWithMovedOne });
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
