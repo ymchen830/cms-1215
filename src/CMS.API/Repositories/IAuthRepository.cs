@@ -13,6 +13,10 @@ public interface IAuthRepository
     /// <summary>Sets dbo.AppUser.UserName for the user. False when the user does not exist.</summary>
     Task<bool> UpdateUserNameAsync(string userId, string userName);
 
-    /// <summary>Sets PasswordHash and PasswordUpdatedTime = now for the user. False when the user does not exist.</summary>
-    Task<bool> UpdatePasswordAsync(string userId, string passwordHash);
+    /// <summary>
+    /// Sets PasswordHash and PasswordUpdatedTime = now for the user. False when the user does not exist.
+    /// &lt;paramref name="auditUserName"/&gt;: the operator recorded in the RowAudit row; null = the current request's user
+    /// (JWT "name", or "system" when nobody is signed in).
+    /// </summary>
+    Task<bool> UpdatePasswordAsync(string userId, string passwordHash, string? auditUserName = null);
 }
