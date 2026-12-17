@@ -2,6 +2,7 @@ using System.Data;
 using CMS.API.Infrastructure;
 using CMS.API.Models;
 using Dapper;
+using Microsoft.Data.SqlClient;
 
 namespace CMS.API.Repositories;
 
@@ -166,28 +167,35 @@ public class AppUserRepository(IDbConnectionFactory connectionFactory, IRowAudit
         return true;
     }
 
-    public async Task<bool> DeleteAsync(string userId)
+    public async Task<AppUserDeleteResult> DeleteAsync(string userId)
     {
         using var connection = connectionFactory.CreateConnection();
-        using var transaction = await connection.OpenTransactionAsync();
+        using var transaction = await connection.OpenTransactionAsync(); // disposing it uncommitted rolls it back
 
         var deleted = await GetByIdAsync(connection, userId, transaction);
         if (deleted is null)
         {
-            return false;
+            return AppUserDeleteResult.NotFound;
         }
 
         await connection.ExecuteAsync(
             "DELETE FROM dbo.AppUserRole WHERE UserId = @UserId;", new { UserId = userId }, transaction);
-        if (await connection.ExecuteAsync(
-                "DELETE FROM dbo.AppUser WHERE UserId = @UserId;", new { UserId = userId }, transaction) == 0)
+        try
         {
-            return false;
+            if (await connection.ExecuteAsync(
+                    "DELETE FROM dbo.AppUser WHERE UserId = @UserId;", new { UserId = userId }, transaction) == 0)
+            {
+                return AppUserDeleteResult.NotFound;
+            }
+        }
+        catch (SqlException ex) when (ex.Number == SqlErrors.ForeignKeyViolation)
+        {
+            return AppUserDeleteResult.InUse; // e.g. FK_AgentTokenSession_AppUser; the role rows come back on rollback
         }
 
         await audit.LogDeleteAsync(transaction, TableName, deleted);
         transaction.Commit();
-        return true;
+        return AppUserDeleteResult.Done;
     }
 
     /// <summary>The user with its roles. Internal so AuthRepository can audit its AppUser updates the same way.</summary>

@@ -4,7 +4,8 @@ using CMS.API.Repositories;
 namespace CMS.API.Tests.Fakes;
 
 /// <summary>In-memory stand-in for the Dapper repository so endpoint tests never touch SQL Server.</summary>
-public class FakeAppUserRepository : IAppUserRepository
+/// <param name="tokenSessions">Its rows refer to users, like FK_AgentTokenSession_AppUser.</param>
+public class FakeAppUserRepository(FakeAgentTokenSessionRepository tokenSessions) : IAppUserRepository
 {
     private static readonly Dictionary<string, string> RoleNames = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -102,10 +103,21 @@ public class FakeAppUserRepository : IAppUserRepository
         return Task.FromResult(true);
     }
 
-    public Task<bool> DeleteAsync(string userId)
+    public Task<AppUserDeleteResult> DeleteAsync(string userId)
     {
+        if (Find(userId) is null)
+        {
+            return Task.FromResult(AppUserDeleteResult.NotFound);
+        }
+
+        if (tokenSessions.Rows.Any(r => string.Equals(r.UserId, userId, StringComparison.OrdinalIgnoreCase)))
+        {
+            return Task.FromResult(AppUserDeleteResult.InUse);
+        }
+
         PasswordHashes.Remove(userId);
-        return Task.FromResult(_users.RemoveAll(u => string.Equals(u.UserId, userId, StringComparison.OrdinalIgnoreCase)) > 0);
+        _users.RemoveAll(u => string.Equals(u.UserId, userId, StringComparison.OrdinalIgnoreCase));
+        return Task.FromResult(AppUserDeleteResult.Done);
     }
 
     private AppUser? Find(string userId) =>

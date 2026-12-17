@@ -23,6 +23,9 @@ public interface IAppUserRepository
     /// </summary>
     Task<bool> ResetPasswordAsync(string userId, string passwordHash);
 
-    /// <summary>Deletes the user and its role assignment. Returns false when the user does not exist.</summary>
-    Task<bool> DeleteAsync(string userId);
+    /// <summary>
+    /// Deletes the user and its role assignment. InUse, with nothing changed: other rows still refer to the user,
+    /// such as its agent token usage, which is kept as cost history.
+    /// </summary>
+    Task<AppUserDeleteResult> DeleteAsync(string userId);
 }

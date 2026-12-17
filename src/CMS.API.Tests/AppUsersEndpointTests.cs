@@ -395,6 +395,26 @@ public sealed class AppUsersEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task Delete_UserWithAgentTokenUsage_Returns409_AndKeepsTheUser()
+    {
+        using var hook = _factory.CreateAnonymousClient();
+        hook.DefaultRequestHeaders.Add(AgentReportApiKeyAttribute.HeaderName, CmsApiFactory.TestAgentReportApiKey);
+        var reported = await hook.PostAsJsonAsync("/api/agent-token-sessions", new
+        {
+            sessionId = "s1", userId = Alice, project = "cms",
+            items = new[] { new { usageDate = "2026-12-01", model = "m", inputTokens = 1, outputTokens = 1, cacheWriteTokens = 0, cacheReadTokens = 0 } },
+        });
+        Assert.Equal(HttpStatusCode.NoContent, reported.StatusCode);
+
+        var response = await _client.DeleteAsync($"/api/appUsers/{Alice}");
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("此使用者已有 Agent Token 用量等記錄，無法刪除；請改為停用帳號。",
+            (await response.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("message").GetString());
+        Assert.Equal(HttpStatusCode.OK, (await _client.GetAsync($"/api/appUsers/{Alice}")).StatusCode);
+    }
+
+    [Fact]
     public async Task Delete_UnknownUser_Returns404()
     {
         var response = await _client.DeleteAsync("/api/appUsers/nobody");

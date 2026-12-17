@@ -15,6 +15,9 @@ public class AppUsersController(
     IAppRoleRepository roleRepository,
     IDefaultPasswordProvider defaultPassword) : ControllerBase
 {
+    /// <summary>Usage is cost history, so it is kept; deactivating the user stops further reports.</summary>
+    private const string InUseMessage = "此使用者已有 Agent Token 用量等記錄，無法刪除；請改為停用帳號。";
+
     /// <summary>All users.</summary>
     [HttpGet]
     public async Task<ActionResult<IEnumerable<AppUser>>> GetAll() =>
@@ -103,12 +106,18 @@ public class AppUsersController(
         return Ok(await repository.GetByIdAsync(id));
     }
 
-    /// <summary>Delete a user together with its role assignment.</summary>
+    /// <summary>Delete a user together with its role assignment. Refused (409) while other rows, such as its agent token usage, refer to it.</summary>
     [HttpDelete("{id}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Delete(string id) =>
-        await repository.DeleteAsync(id) ? NoContent() : NotFound();
+        await repository.DeleteAsync(id) switch
+        {
+            AppUserDeleteResult.NotFound => NotFound(),
+            AppUserDeleteResult.InUse => Conflict(new { message = InUseMessage }),
+            _ => NoContent(),
+        };
 
     /// <summary>
     /// Rejects unknown role ids (model error) and rewrites the rest to their stored casing, without duplicates.

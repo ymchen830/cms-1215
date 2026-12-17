@@ -271,6 +271,21 @@ describe('AppUserList', () => {
     expect(service.query).toHaveBeenCalledTimes(1);
   });
 
+  it('shows why the API refused a delete (409) and keeps the list', () => {
+    create();
+    const confirm = spyConfirm();
+    service.delete.and.returnValue(throwError(() => ({ status: 409, error: { message: '此使用者已有 Agent Token 用量等記錄，無法刪除；請改為停用帳號。' } })));
+    service.query.calls.reset();
+
+    component.confirmDelete(users[0]);
+    (confirm.calls.mostRecent().args[0] as Confirmation).accept!();
+
+    expect(messages.add).toHaveBeenCalledWith(
+      jasmine.objectContaining({ severity: 'error', detail: '此使用者已有 Agent Token 用量等記錄，無法刪除；請改為停用帳號。' }),
+    );
+    expect(service.query).not.toHaveBeenCalled();
+  });
+
   it('reports a failed delete', () => {
     create();
     const confirm = spyConfirm();
