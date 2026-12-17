@@ -15,7 +15,7 @@ namespace CMS.API.Controllers;
 public class AuthController(
     IAuthRepository repository,
     IJwtTokenService tokenService,
-    IDefaultPasswordProvider defaultPassword) : ControllerBase
+    IDefaultPasswordProvider defaultPasswordProvider) : ControllerBase
 {
     private const string InvalidCredentials = "Invalid credentials.";
     private const int UserNameMaxLength = 200;
@@ -53,7 +53,7 @@ public class AuthController(
         }
 
         // Read the default password at runtime: a misconfigured default is a 500, as for the signing key.
-        var defaultHash = Convert.FromHexString(await defaultPassword.GetPasswordHashAsync());
+        var defaultHash = Convert.FromHexString(await defaultPasswordProvider.GetPasswordHashAsync());
         if (HashMatches(credential!.PasswordHash, defaultHash))
         {
             return Ok(new LoginResponse

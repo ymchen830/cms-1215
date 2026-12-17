@@ -88,6 +88,19 @@ describe('Login', () => {
     expect(router.navigateByUrl).toHaveBeenCalledWith('/');
   });
 
+  it('shows the generic failure message when the API returns no token and no mustChangePassword', async () => {
+    await create();
+
+    fillAndSubmit('alice@example.com', 'Alice-Pa55!');
+    http.expectOne(LOGIN_URL).flush({ userId: 'alice@example.com', userName: 'Alice Chen', mustChangePassword: false });
+    fixture.detectChanges();
+
+    expect(el().textContent).toContain('登入失敗，請稍後再試');
+    expect(el().textContent).not.toContain('首次登入請變更密碼');
+    expect(sessionStorage.length).toBe(0);
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+  });
+
   it('shows 帳號或密碼錯誤 on 401 and stores nothing', async () => {
     await create();
 
@@ -102,15 +115,14 @@ describe('Login', () => {
 
   // ---------- Step 2: the default password must be changed first ----------
 
+  const USER_ID = 'alice@example.com';
   const DEFAULT_PASSWORD = 'Def@ult-Pa55';
 
   /** Signs in with the default password; the API answers mustChangePassword without a token. */
   const loginWithDefaultPassword = async (returnUrl?: string) => {
     await create(returnUrl);
-    fillAndSubmit('alice@example.com', DEFAULT_PASSWORD);
-    http
-      .expectOne(LOGIN_URL)
-      .flush({ userId: 'alice@example.com', userName: 'Alice Chen', mustChangePassword: true });
+    fillAndSubmit(USER_ID, DEFAULT_PASSWORD);
+    http.expectOne(LOGIN_URL).flush({ userId: USER_ID, userName: 'Alice Chen', mustChangePassword: true });
     fixture.detectChanges();
   };
 
@@ -200,8 +212,16 @@ describe('Login', () => {
     await loginWithDefaultPassword();
 
     expect(router.navigateByUrl).not.toHaveBeenCalled();
-    expect(JSON.stringify({ ...sessionStorage })).not.toContain(DEFAULT_PASSWORD);
-    expect(JSON.stringify({ ...localStorage })).not.toContain(DEFAULT_PASSWORD);
+    for (const secret of [USER_ID, DEFAULT_PASSWORD]) {
+      expect(router.url).not.toContain(secret);
+      expect(router.url).not.toContain(encodeURIComponent(secret));
+      expect(JSON.stringify(router.parseUrl(router.url).queryParams)).not.toContain(secret);
+      expect(JSON.stringify(TestBed.inject(ActivatedRoute).snapshot.queryParamMap)).not.toContain(secret);
+      expect(location.href).not.toContain(secret);
+      expect(location.href).not.toContain(encodeURIComponent(secret));
+      expect(JSON.stringify({ ...sessionStorage })).not.toContain(secret);
+      expect(JSON.stringify({ ...localStorage })).not.toContain(secret);
+    }
   });
 
   it('skips the form when already signed in', async () => {

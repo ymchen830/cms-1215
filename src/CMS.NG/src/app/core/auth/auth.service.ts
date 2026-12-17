@@ -41,13 +41,17 @@ export class AuthService {
 
   /**
    * Signs in. When the API answers mustChangePassword (no token), nothing is stored and the user stays
-   * signed out; the caller decides what to show.
+   * signed out; the caller decides what to show. A response with neither a token nor mustChangePassword
+   * errors the observable (nothing is stored), so the caller shows its failure message.
    */
   login(request: LoginRequest): Observable<LoginResponse> {
     return this.http.post<LoginResponse>(LOGIN_URL, request).pipe(
       tap((response) => {
-        if (response.mustChangePassword || !response.accessToken) {
+        if (response.mustChangePassword) {
           return;
+        }
+        if (!response.accessToken) {
+          throw new Error('Login response has no accessToken.');
         }
         const profile: AuthProfile = {
           userId: response.userId,
