@@ -41,10 +41,10 @@ public class FakeFeaturedPromoItemRepository : IFeaturedPromoItemRepository
         Promotion = Promotions[promotion],
     };
 
-    private static IEnumerable<FeaturedPromoItem> Ordered(IEnumerable<FeaturedPromoItem> source) =>
+    private static List<FeaturedPromoItem> Ordered(IEnumerable<FeaturedPromoItem> source) =>
         source.OrderBy(i => i.ScheduleOn).ThenBy(i => i.TrainingCenter.Pkid).ThenBy(i => i.Slot).ToList();
 
-    public Task<IEnumerable<FeaturedPromoItem>> GetAllAsync() => Task.FromResult(Ordered(_items));
+    public Task<IEnumerable<FeaturedPromoItem>> GetAllAsync() => Task.FromResult<IEnumerable<FeaturedPromoItem>>(Ordered(_items));
 
     public Task<IEnumerable<FeaturedPromoItem>> QueryAsync(FeaturedPromoItemQuery query)
     {
@@ -60,7 +60,7 @@ public class FakeFeaturedPromoItemRepository : IFeaturedPromoItemRepository
             result = result.Where(i => i.ScheduleOn >= week.Monday && i.ScheduleOn <= week.Sunday);
         }
 
-        return Task.FromResult(Ordered(result));
+        return Task.FromResult<IEnumerable<FeaturedPromoItem>>(Ordered(result));
     }
 
     public Task<FeaturedPromoItem?> GetByIdAsync(int pkid) =>

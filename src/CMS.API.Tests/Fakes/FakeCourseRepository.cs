@@ -47,10 +47,10 @@ public class FakeCourseRepository : ICourseRepository
         HotCourseCount = hot,
     };
 
-    private static IEnumerable<Course> Ordered(IEnumerable<Course> source) =>
+    private static List<Course> Ordered(IEnumerable<Course> source) =>
         source.OrderBy(c => c.DisplayOrder).ThenByDescending(c => c.Pkid).ToList();
 
-    public Task<IEnumerable<Course>> GetAllAsync() => Task.FromResult(Ordered(_courses));
+    public Task<IEnumerable<Course>> GetAllAsync() => Task.FromResult<IEnumerable<Course>>(Ordered(_courses));
 
     public Task<IEnumerable<Course>> QueryAsync(CourseQuery query)
     {
@@ -89,7 +89,7 @@ public class FakeCourseRepository : ICourseRepository
         if (query.ScheduleOffFrom is { } offFrom) result = result.Where(c => c.ScheduleOff >= offFrom);
         if (query.ScheduleOffTo is { } offTo) result = result.Where(c => c.ScheduleOff <= offTo);
 
-        return Task.FromResult(Ordered(result));
+        return Task.FromResult<IEnumerable<Course>>(Ordered(result));
     }
 
     public Task<Course?> GetByIdAsync(int pkid) =>

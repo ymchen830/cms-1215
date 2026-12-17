@@ -40,7 +40,7 @@ public class RowAuditWriterTests
     /// <summary>CapturingWriter never touches the transaction.</summary>
     private static readonly IDbTransaction NoTx = null!;
 
-    private static IHttpContextAccessor Accessor(ClaimsPrincipal? user = null) =>
+    private static HttpContextAccessor Accessor(ClaimsPrincipal? user = null) =>
         new HttpContextAccessor { HttpContext = user is null ? null : new DefaultHttpContext { User = user } };
 
     private static ClaimsPrincipal SignedIn(string userName) =>
