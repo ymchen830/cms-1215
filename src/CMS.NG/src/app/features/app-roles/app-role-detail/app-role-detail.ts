@@ -35,13 +35,13 @@ export class AppRoleDetail implements OnInit {
   }
 
   back(): void {
-    this.router.navigate(['/app-roles']);
+    void this.router.navigate(['/app-roles']);
   }
 
   edit(): void {
     const role = this.role();
     if (role) {
-      this.router.navigate(['/app-roles', role.roleId, 'edit']);
+      void this.router.navigate(['/app-roles', role.roleId, 'edit']);
     }
   }
 }

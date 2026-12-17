@@ -8,6 +8,7 @@ namespace CMS.API.Tests;
 public sealed class CoursesEndpointTests : IDisposable
 {
     private const string BaseUrl = "/api/courses";
+    private static readonly System.Text.Json.JsonSerializerOptions WebJson = new(System.Text.Json.JsonSerializerDefaults.Web);
 
     private readonly CmsApiFactory _factory = new();
     private readonly HttpClient _client;
@@ -245,16 +246,31 @@ public sealed class CoursesEndpointTests : IDisposable
     [InlineData("publishStatusPkid")]
     [InlineData("scheduleOn")]
     [InlineData("scheduleOff")]
+    [InlineData("displayOrder")]
+    [InlineData("canRepeat")]
     public async Task Create_MissingRequiredField_Returns400(string field)
     {
         var body = System.Text.Json.JsonSerializer.SerializeToNode(
-            ValidRequest(), new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))!
+            ValidRequest(), WebJson)!
             .AsObject();
         body.Remove(field);
 
         var response = await _client.PostAsJsonAsync(BaseUrl, body);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Create_WithoutPkid_Returns201()
+    {
+        var body = System.Text.Json.JsonSerializer.SerializeToNode(
+            ValidRequest(), WebJson)!
+            .AsObject();
+        body.Remove("pkid");
+
+        var response = await _client.PostAsJsonAsync(BaseUrl, body);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
     }
 
     [Fact]

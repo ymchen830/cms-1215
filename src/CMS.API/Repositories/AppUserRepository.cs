@@ -23,6 +23,16 @@ public class AppUserRepository(IDbConnectionFactory connectionFactory, IRowAudit
 
     private const string OrderBySql = " ORDER BY u.UserId ASC";
 
+    /// <summary>
+    /// The search: fixed SQL in which each filter is a parameter, and a filter left empty (NULL) matches every row.
+    /// OPTION (RECOMPILE) lets SQL Server plan for the filters actually given.
+    /// </summary>
+    private const string QuerySql = SelectSql
+        + " WHERE (@Keyword IS NULL OR u.UserId LIKE @Keyword OR u.UserName LIKE @Keyword)"
+        + " AND (@IsActive IS NULL OR u.IsActive = @IsActive)"
+        + " AND (@RoleId IS NULL OR EXISTS (SELECT 1 FROM dbo.AppUserRole f WHERE f.UserId = u.UserId AND f.RoleId = @RoleId))"
+        + OrderBySql + " OPTION (RECOMPILE)";
+
     private const string RolesSql = """
         SELECT ur.UserId, r.RoleId, r.RoleName
         FROM dbo.AppUserRole ur
@@ -51,31 +61,15 @@ public class AppUserRepository(IDbConnectionFactory connectionFactory, IRowAudit
 
     public async Task<IEnumerable<AppUser>> QueryAsync(AppUserQuery query)
     {
-        var conditions = new List<string>();
-        var parameters = new DynamicParameters();
-
-        if (!string.IsNullOrWhiteSpace(query.Keyword))
+        var parameters = new
         {
-            conditions.Add("(u.UserId LIKE @Keyword OR u.UserName LIKE @Keyword)");
-            parameters.Add("Keyword", $"%{EscapeLike(query.Keyword.Trim())}%");
-        }
-
-        if (query.IsActive.HasValue)
-        {
-            conditions.Add("u.IsActive = @IsActive");
-            parameters.Add("IsActive", query.IsActive.Value);
-        }
-
-        if (!string.IsNullOrWhiteSpace(query.RoleId))
-        {
-            conditions.Add("EXISTS (SELECT 1 FROM dbo.AppUserRole f WHERE f.UserId = u.UserId AND f.RoleId = @RoleId)");
-            parameters.Add("RoleId", query.RoleId);
-        }
-
-        var where = conditions.Count > 0 ? " WHERE " + string.Join(" AND ", conditions) : string.Empty;
+            Keyword = SqlFilter.Contains(query.Keyword),
+            query.IsActive,
+            RoleId = SqlFilter.Text(query.RoleId),
+        };
 
         using var connection = connectionFactory.CreateConnection();
-        var users = (await connection.QueryAsync<AppUser>(SelectSql + where + OrderBySql, parameters)).AsList();
+        var users = (await connection.QueryAsync<AppUser>(QuerySql, parameters)).AsList();
         await AttachRolesAsync(connection, users);
         return users;
     }
@@ -244,9 +238,6 @@ public class AppUserRepository(IDbConnectionFactory connectionFactory, IRowAudit
             await connection.ExecuteAsync(InsertRoleSql, rows, transaction);
         }
     }
-
-    private static string EscapeLike(string value) =>
-        value.Replace("[", "[[]").Replace("%", "[%]").Replace("_", "[_]");
 
     private sealed class UserRoleRow
     {

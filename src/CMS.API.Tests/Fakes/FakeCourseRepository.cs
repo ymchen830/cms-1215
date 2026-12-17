@@ -47,10 +47,10 @@ public class FakeCourseRepository : ICourseRepository
         HotCourseCount = hot,
     };
 
-    private static IEnumerable<Course> Ordered(IEnumerable<Course> source) =>
+    private static List<Course> Ordered(IEnumerable<Course> source) =>
         source.OrderBy(c => c.DisplayOrder).ThenByDescending(c => c.Pkid).ToList();
 
-    public Task<IEnumerable<Course>> GetAllAsync() => Task.FromResult(Ordered(_courses));
+    public Task<IEnumerable<Course>> GetAllAsync() => Task.FromResult<IEnumerable<Course>>(Ordered(_courses));
 
     public Task<IEnumerable<Course>> QueryAsync(CourseQuery query)
     {
@@ -89,7 +89,7 @@ public class FakeCourseRepository : ICourseRepository
         if (query.ScheduleOffFrom is { } offFrom) result = result.Where(c => c.ScheduleOff >= offFrom);
         if (query.ScheduleOffTo is { } offTo) result = result.Where(c => c.ScheduleOff <= offTo);
 
-        return Task.FromResult(Ordered(result));
+        return Task.FromResult<IEnumerable<Course>>(Ordered(result));
     }
 
     public Task<Course?> GetByIdAsync(int pkid) =>
@@ -127,7 +127,7 @@ public class FakeCourseRepository : ICourseRepository
         course.CourseId = r.CourseId.Trim();
         course.ProdCourseId = r.ProdCourseId.Trim();
         course.FriendlyUrl = r.FriendlyUrl.Trim();
-        course.DisplayOrder = r.DisplayOrder;
+        course.DisplayOrder = r.DisplayOrder.GetValueOrDefault();
         course.Partner = new PartnerLookup { Pkid = r.PartnerPkid!.Value, Name = Partners[r.PartnerPkid.Value] };
         course.CourseGroup = r.CourseGroupPkid is { } g
             ? new CourseGroupLookup { Pkid = g, Description = Groups[g] }
@@ -150,6 +150,6 @@ public class FakeCourseRepository : ICourseRepository
         course.TowardCertOrExam = Blank(r.TowardCertOrExam);
         course.Note = Blank(r.Note);
         course.OtherInfo = Blank(r.OtherInfo);
-        course.CanRepeat = r.CanRepeat;
+        course.CanRepeat = r.CanRepeat.GetValueOrDefault();
     }
 }

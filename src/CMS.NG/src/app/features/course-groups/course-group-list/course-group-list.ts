@@ -126,15 +126,15 @@ export class CourseGroupList implements OnInit {
   }
 
   add(): void {
-    this.router.navigate(['/course-groups', 'new']);
+    void this.router.navigate(['/course-groups', 'new']);
   }
 
   view(courseGroup: CourseGroup): void {
-    this.router.navigate(['/course-groups', courseGroup.pkid]);
+    void this.router.navigate(['/course-groups', courseGroup.pkid]);
   }
 
   edit(courseGroup: CourseGroup): void {
-    this.router.navigate(['/course-groups', courseGroup.pkid, 'edit']);
+    void this.router.navigate(['/course-groups', courseGroup.pkid, 'edit']);
   }
 
   confirmDelete(courseGroup: CourseGroup): void {

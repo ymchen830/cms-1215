@@ -7,7 +7,8 @@ namespace CMS.API.Models;
 /// </summary>
 public class CourseGroupRequest
 {
-    public short Pkid { get; set; }
+    /// <summary>Optional: ignored on create; on update a missing pkid is 0, which matches no row.</summary>
+    public short? Pkid { get; set; }
 
     [Required]
     [StringLength(100)]

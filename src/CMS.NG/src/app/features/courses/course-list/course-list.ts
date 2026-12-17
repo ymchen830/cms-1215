@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DecimalPipe } from '@angular/common';
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, ElementRef, Injector, OnInit, afterNextRender, inject, signal } from '@angular/core';
+import { Component, ElementRef, Injector, OnInit, afterNextRender, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ConfirmationService, MessageService } from 'primeng/api';
@@ -26,6 +26,7 @@ import {
   EditableField,
   applyDraft,
   draftOf,
+  fieldLabel,
   isEditableField,
   isUnchanged,
   toRequest,
@@ -152,6 +153,11 @@ export class CourseList implements OnInit {
   readonly editing = signal<{ pkid: number; field: EditableField } | null>(null);
   /** Validation message for the open editor; the cell stays in edit mode while it is set. */
   readonly editError = signal<string | null>(null);
+  /** Accessible name of the open text editor: its column header. */
+  readonly editingLabel = computed(() => {
+    const current = this.editing();
+    return current ? fieldLabel(current.field) : '';
+  });
   /** Rows whose inline save is in flight. */
   readonly savingPkids = signal<ReadonlySet<number>>(new Set());
   /** Value held by the open editor. */
@@ -330,15 +336,15 @@ export class CourseList implements OnInit {
   }
 
   add(): void {
-    this.router.navigate(['/courses', 'new']);
+    void this.router.navigate(['/courses', 'new']);
   }
 
   view(course: Course): void {
-    this.router.navigate(['/courses', course.pkid]);
+    void this.router.navigate(['/courses', course.pkid]);
   }
 
   edit(course: Course): void {
-    this.router.navigate(['/courses', course.pkid, 'edit']);
+    void this.router.navigate(['/courses', course.pkid, 'edit']);
   }
 
   confirmDelete(course: Course): void {
@@ -397,7 +403,7 @@ export class CourseList implements OnInit {
     const params = this.route.snapshot.queryParamMap;
     const num = (name: string): number | null => {
       const raw = params.get(name);
-      const value = raw === null || raw.trim() === '' ? NaN : Number(raw);
+      const value = raw === null || raw.trim() === '' ? Number.NaN : Number(raw);
       return Number.isInteger(value) ? value : null;
     };
 

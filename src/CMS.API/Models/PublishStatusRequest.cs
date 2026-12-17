@@ -16,9 +16,13 @@ public class PublishStatusRequest
     [StringLength(50)]
     public string Description { get; set; } = string.Empty;
 
-    public bool IsDraft { get; set; }
+    /// <summary>Nullable so that leaving it out is reported as missing, not saved as false.</summary>
+    [Required]
+    public bool? IsDraft { get; set; }
 
-    public bool IsPublished { get; set; }
+    [Required]
+    public bool? IsPublished { get; set; }
 
-    public bool IsDiscontinued { get; set; }
+    [Required]
+    public bool? IsDiscontinued { get; set; }
 }

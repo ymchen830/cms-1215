@@ -59,9 +59,9 @@ public class FakePublishStatusRepository : IPublishStatusRepository
         {
             Pkid = request.Pkid!.Value,
             Description = request.Description,
-            IsDraft = request.IsDraft,
-            IsPublished = request.IsPublished,
-            IsDiscontinued = request.IsDiscontinued,
+            IsDraft = request.IsDraft.GetValueOrDefault(),
+            IsPublished = request.IsPublished.GetValueOrDefault(),
+            IsDiscontinued = request.IsDiscontinued.GetValueOrDefault(),
         };
         _statuses.Add(status);
         return Task.FromResult(status);
@@ -76,9 +76,9 @@ public class FakePublishStatusRepository : IPublishStatusRepository
         }
 
         status.Description = request.Description;
-        status.IsDraft = request.IsDraft;
-        status.IsPublished = request.IsPublished;
-        status.IsDiscontinued = request.IsDiscontinued;
+        status.IsDraft = request.IsDraft.GetValueOrDefault();
+        status.IsPublished = request.IsPublished.GetValueOrDefault();
+        status.IsDiscontinued = request.IsDiscontinued.GetValueOrDefault();
         return Task.FromResult(true);
     }
 

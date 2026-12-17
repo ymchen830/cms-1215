@@ -234,7 +234,7 @@ export class CourseForm implements OnInit {
       next: (course) => {
         this.saving.set(false);
         this.messages.add({ severity: 'success', summary: '儲存成功', detail: `課程 ${course.pkid} 已儲存` });
-        this.router.navigate(['/courses', course.pkid]);
+        void this.router.navigate(['/courses', course.pkid]);
       },
       error: (err: HttpErrorResponse) => {
         this.saving.set(false);
@@ -246,7 +246,7 @@ export class CourseForm implements OnInit {
   }
 
   cancel(): void {
-    this.router.navigate(this.isEdit ? ['/courses', this.editId] : ['/courses']);
+    void this.router.navigate(this.isEdit ? ['/courses', this.editId] : ['/courses']);
   }
 
   private errorDetail(err: HttpErrorResponse): string {

@@ -126,15 +126,15 @@ export class PartnerList implements OnInit {
   }
 
   add(): void {
-    this.router.navigate(['/partners', 'new']);
+    void this.router.navigate(['/partners', 'new']);
   }
 
   view(partner: Partner): void {
-    this.router.navigate(['/partners', partner.pkid]);
+    void this.router.navigate(['/partners', partner.pkid]);
   }
 
   edit(partner: Partner): void {
-    this.router.navigate(['/partners', partner.pkid, 'edit']);
+    void this.router.navigate(['/partners', partner.pkid, 'edit']);
   }
 
   confirmDelete(partner: Partner): void {

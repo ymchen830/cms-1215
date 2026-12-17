@@ -52,6 +52,23 @@ public class CourseRepository(IDbConnectionFactory connectionFactory, IRowAuditW
 
     private const string OrderBySql = " ORDER BY c.DisplayOrder ASC, c.pkid DESC";
 
+    /// <summary>
+    /// The search: fixed SQL in which each filter is a parameter, and a filter left empty (NULL) matches every row.
+    /// OPTION (RECOMPILE) lets SQL Server plan for the filters actually given.
+    /// </summary>
+    private const string QuerySql = SelectSql
+        + " WHERE (@Keyword IS NULL OR c.Title LIKE @Keyword OR c.OfficialTitle LIKE @Keyword OR c.CourseId LIKE @Keyword"
+        + " OR c.ProdCourseId LIKE @Keyword OR c.FriendlyUrl LIKE @Keyword)"
+        + " AND (@PartnerPkid IS NULL OR c.Partner_pkid = @PartnerPkid)"
+        + " AND (@CourseGroupPkid IS NULL OR c.CourseGroup_pkid = @CourseGroupPkid)"
+        + " AND (@PublishStatusPkid IS NULL OR c.PublishStatus_pkid = @PublishStatusPkid)"
+        + " AND (@CanRepeat IS NULL OR c.CanRepeat = @CanRepeat)"
+        + " AND (@ScheduleOnFrom IS NULL OR c.ScheduleOn >= @ScheduleOnFrom)"
+        + " AND (@ScheduleOnTo IS NULL OR c.ScheduleOn <= @ScheduleOnTo)"
+        + " AND (@ScheduleOffFrom IS NULL OR c.ScheduleOff >= @ScheduleOffFrom)"
+        + " AND (@ScheduleOffTo IS NULL OR c.ScheduleOff <= @ScheduleOffTo)"
+        + OrderBySql + " OPTION (RECOMPILE)";
+
     private const string SplitOn = "Pkid,Pkid,Pkid";
 
     public async Task<IEnumerable<Course>> GetAllAsync()
@@ -62,52 +79,21 @@ public class CourseRepository(IDbConnectionFactory connectionFactory, IRowAuditW
 
     public async Task<IEnumerable<Course>> QueryAsync(CourseQuery query)
     {
-        var conditions = new List<string>();
-        var parameters = new DynamicParameters();
-
-        if (!string.IsNullOrWhiteSpace(query.Keyword))
+        var parameters = new DynamicParameters(new
         {
-            conditions.Add("""
-                (c.Title LIKE @Keyword
-                 OR c.OfficialTitle LIKE @Keyword
-                 OR c.CourseId LIKE @Keyword
-                 OR c.ProdCourseId LIKE @Keyword
-                 OR c.FriendlyUrl LIKE @Keyword)
-                """);
-            parameters.Add("Keyword", $"%{EscapeLike(query.Keyword.Trim())}%");
-        }
-
-        if (query.PartnerPkid.HasValue)
-        {
-            conditions.Add("c.Partner_pkid = @PartnerPkid");
-            parameters.Add("PartnerPkid", query.PartnerPkid.Value);
-        }
-
-        if (query.CourseGroupPkid.HasValue)
-        {
-            conditions.Add("c.CourseGroup_pkid = @CourseGroupPkid");
-            parameters.Add("CourseGroupPkid", query.CourseGroupPkid.Value);
-        }
-
-        if (query.PublishStatusPkid.HasValue)
-        {
-            conditions.Add("c.PublishStatus_pkid = @PublishStatusPkid");
-            parameters.Add("PublishStatusPkid", query.PublishStatusPkid.Value);
-        }
-
-        if (query.CanRepeat.HasValue)
-        {
-            conditions.Add("c.CanRepeat = @CanRepeat");
-            parameters.Add("CanRepeat", query.CanRepeat.Value);
-        }
-
-        AddDateRange(conditions, parameters, "c.ScheduleOn", "ScheduleOn", query.ScheduleOnFrom, query.ScheduleOnTo);
-        AddDateRange(conditions, parameters, "c.ScheduleOff", "ScheduleOff", query.ScheduleOffFrom, query.ScheduleOffTo);
-
-        var where = conditions.Count > 0 ? " WHERE " + string.Join(" AND ", conditions) : string.Empty;
+            Keyword = SqlFilter.Contains(query.Keyword),
+            query.PartnerPkid,
+            query.CourseGroupPkid,
+            query.PublishStatusPkid,
+            query.CanRepeat,
+        });
+        parameters.Add("ScheduleOnFrom", SqlFilter.Date(query.ScheduleOnFrom), DbType.Date);
+        parameters.Add("ScheduleOnTo", SqlFilter.Date(query.ScheduleOnTo), DbType.Date);
+        parameters.Add("ScheduleOffFrom", SqlFilter.Date(query.ScheduleOffFrom), DbType.Date);
+        parameters.Add("ScheduleOffTo", SqlFilter.Date(query.ScheduleOffTo), DbType.Date);
 
         using var connection = connectionFactory.CreateConnection();
-        return await QueryCoursesAsync(connection, SelectSql + where + OrderBySql, parameters);
+        return await QueryCoursesAsync(connection, QuerySql, parameters);
     }
 
     public async Task<Course?> GetByIdAsync(int pkid)
@@ -171,13 +157,13 @@ public class CourseRepository(IDbConnectionFactory connectionFactory, IRowAuditW
 
         using var connection = connectionFactory.CreateConnection();
         using var transaction = await connection.OpenTransactionAsync();
-        var before = await GetByIdAsync(connection, request.Pkid, transaction);
+        var before = await GetByIdAsync(connection, request.Pkid.GetValueOrDefault(), transaction);
         if (before is null || await connection.ExecuteAsync(sql, Normalize(request), transaction) == 0)
         {
             return false; // disposing the uncommitted transaction rolls it back
         }
 
-        var after = (await GetByIdAsync(connection, request.Pkid, transaction))!;
+        var after = (await GetByIdAsync(connection, request.Pkid.GetValueOrDefault(), transaction))!;
         await audit.LogUpdateAsync(transaction, TableName, before, after);
         transaction.Commit();
         return true;
@@ -218,26 +204,10 @@ public class CourseRepository(IDbConnectionFactory connectionFactory, IRowAuditW
         (await QueryCoursesAsync(connection, SelectSql + " WHERE c.pkid = @Pkid", new { Pkid = pkid }, transaction))
         .FirstOrDefault();
 
-    private static void AddDateRange(
-        List<string> conditions, DynamicParameters parameters, string column, string name, DateOnly? from, DateOnly? to)
-    {
-        if (from.HasValue)
-        {
-            conditions.Add($"{column} >= @{name}From");
-            parameters.Add($"{name}From", from.Value.ToDateTime(TimeOnly.MinValue), System.Data.DbType.Date);
-        }
-
-        if (to.HasValue)
-        {
-            conditions.Add($"{column} <= @{name}To");
-            parameters.Add($"{name}To", to.Value.ToDateTime(TimeOnly.MinValue), System.Data.DbType.Date);
-        }
-    }
-
     /// <summary>Saves blank optional text as NULL and trims the required text.</summary>
     private static object Normalize(CourseRequest r) => new
     {
-        r.Pkid,
+        Pkid = r.Pkid.GetValueOrDefault(),
         Title = r.Title.Trim(),
         OfficialTitle = Blank(r.OfficialTitle),
         CourseId = r.CourseId.Trim(),
@@ -264,7 +234,4 @@ public class CourseRepository(IDbConnectionFactory connectionFactory, IRowAuditW
     };
 
     private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-
-    private static string EscapeLike(string value) =>
-        value.Replace("[", "[[]").Replace("%", "[%]").Replace("_", "[_]");
 }

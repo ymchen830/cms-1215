@@ -41,10 +41,10 @@
         <p-table class="row-audit-table" [value]="rows" [showGridlines]="true" [stripedRows]="true">
           <ng-template #header>
             <tr>
-              <th>異動時間</th>
-              <th class="nowrap">使用者</th>
-              <th>動作</th>
-              <th>說明</th>
+              <th scope="col">異動時間</th>
+              <th scope="col" class="nowrap">使用者</th>
+              <th scope="col">動作</th>
+              <th scope="col">說明</th>
             </tr>
           </ng-template>
           <ng-template #body let-row>

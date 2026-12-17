@@ -19,6 +19,14 @@ public class CourseGroupRepository(IDbConnectionFactory connectionFactory, IRowA
 
     private const string OrderBySql = " ORDER BY g.pkid ASC";
 
+    /// <summary>
+    /// The search: fixed SQL in which each filter is a parameter, and a filter left empty (NULL) matches every row.
+    /// OPTION (RECOMPILE) lets SQL Server plan for the filters actually given.
+    /// </summary>
+    private const string QuerySql = SelectSql
+        + " WHERE (@Keyword IS NULL OR g.Description LIKE @Keyword)"
+        + OrderBySql + " OPTION (RECOMPILE)";
+
     public async Task<IEnumerable<CourseGroup>> GetAllAsync()
     {
         using var connection = connectionFactory.CreateConnection();
@@ -27,19 +35,10 @@ public class CourseGroupRepository(IDbConnectionFactory connectionFactory, IRowA
 
     public async Task<IEnumerable<CourseGroup>> QueryAsync(CourseGroupQuery query)
     {
-        var conditions = new List<string>();
-        var parameters = new DynamicParameters();
-
-        if (!string.IsNullOrWhiteSpace(query.Keyword))
-        {
-            conditions.Add("g.Description LIKE @Keyword");
-            parameters.Add("Keyword", $"%{EscapeLike(query.Keyword.Trim())}%");
-        }
-
-        var where = conditions.Count > 0 ? " WHERE " + string.Join(" AND ", conditions) : string.Empty;
+        var parameters = new { Keyword = SqlFilter.Contains(query.Keyword) };
 
         using var connection = connectionFactory.CreateConnection();
-        return await connection.QueryAsync<CourseGroup>(SelectSql + where + OrderBySql, parameters);
+        return await connection.QueryAsync<CourseGroup>(QuerySql, parameters);
     }
 
     public async Task<CourseGroup?> GetByIdAsync(short pkid)
@@ -77,14 +76,14 @@ public class CourseGroupRepository(IDbConnectionFactory connectionFactory, IRowA
 
         using var connection = connectionFactory.CreateConnection();
         using var transaction = await connection.OpenTransactionAsync();
-        var before = await GetByIdAsync(connection, transaction, request.Pkid);
+        var before = await GetByIdAsync(connection, transaction, request.Pkid.GetValueOrDefault());
         if (before is null
-            || await connection.ExecuteAsync(sql, new { request.Pkid, request.Description }, transaction) == 0)
+            || await connection.ExecuteAsync(sql, new { Pkid = request.Pkid.GetValueOrDefault(), request.Description }, transaction) == 0)
         {
             return false; // disposing the uncommitted transaction rolls it back
         }
 
-        var after = (await GetByIdAsync(connection, transaction, request.Pkid))!;
+        var after = (await GetByIdAsync(connection, transaction, request.Pkid.GetValueOrDefault()))!;
         await audit.LogUpdateAsync(transaction, TableName, before, after);
         transaction.Commit();
         return true;
@@ -108,7 +107,4 @@ public class CourseGroupRepository(IDbConnectionFactory connectionFactory, IRowA
 
     private static Task<CourseGroup?> GetByIdAsync(IDbConnection connection, IDbTransaction? transaction, short pkid) =>
         connection.QuerySingleOrDefaultAsync<CourseGroup>(SelectSql + " WHERE g.pkid = @Pkid", new { Pkid = pkid }, transaction);
-
-    private static string EscapeLike(string value) =>
-        value.Replace("[", "[[]").Replace("%", "[%]").Replace("_", "[_]");
 }

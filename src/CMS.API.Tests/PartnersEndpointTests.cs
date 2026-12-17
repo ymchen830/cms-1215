@@ -11,6 +11,7 @@ namespace CMS.API.Tests;
 public sealed class PartnersEndpointTests : IDisposable
 {
     private const string BaseUrl = "/api/partners";
+    private static readonly System.Text.Json.JsonSerializerOptions WebJson = new(System.Text.Json.JsonSerializerDefaults.Web);
 
     private readonly CmsApiFactory _factory = new();
     private readonly HttpClient _client;
@@ -121,6 +122,30 @@ public sealed class PartnersEndpointTests : IDisposable
     }
 
     // ---------- Add ----------
+
+    [Fact]
+    public async Task Create_MissingDisplayOrder_Returns400WithFieldError()
+    {
+        var body = System.Text.Json.JsonSerializer.SerializeToNode(ValidRequest(), WebJson)!.AsObject();
+        body.Remove("displayOrder");
+
+        var response = await _client.PostAsJsonAsync(BaseUrl, body);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        Assert.True(problem.GetProperty("errors").TryGetProperty("DisplayOrder", out _));
+    }
+
+    [Fact]
+    public async Task Create_WithoutPkid_Returns201()
+    {
+        var body = System.Text.Json.JsonSerializer.SerializeToNode(ValidRequest(), WebJson)!.AsObject();
+        body.Remove("pkid");
+
+        var response = await _client.PostAsJsonAsync(BaseUrl, body);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+    }
 
     [Fact]
     public async Task Create_ValidRequest_Returns201WithNewPkid()

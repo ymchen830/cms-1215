@@ -126,7 +126,7 @@ public sealed class PublishStatusesEndpointTests : IDisposable
     [Fact]
     public async Task Create_ValidRequest_Returns201AndPersists()
     {
-        var request = new PublishStatusRequest { Pkid = 10, Description = "審核中", IsDraft = true };
+        var request = new PublishStatusRequest { Pkid = 10, Description = "審核中", IsDraft = true, IsPublished = false, IsDiscontinued = false };
 
         var response = await _client.PostAsJsonAsync(BaseUrl, request);
 
@@ -146,7 +146,7 @@ public sealed class PublishStatusesEndpointTests : IDisposable
     [Fact]
     public async Task Create_DuplicatePkid_Returns409()
     {
-        var request = new PublishStatusRequest { Pkid = 1, Description = "Again" };
+        var request = new PublishStatusRequest { Pkid = 1, Description = "Again", IsDraft = false, IsPublished = false, IsDiscontinued = false };
 
         var response = await _client.PostAsJsonAsync(BaseUrl, request);
 
@@ -156,11 +156,34 @@ public sealed class PublishStatusesEndpointTests : IDisposable
     [Fact]
     public async Task Create_MissingDescription_Returns400()
     {
-        var request = new PublishStatusRequest { Pkid = 11, Description = "" };
+        var request = new PublishStatusRequest { Pkid = 11, Description = "", IsDraft = false, IsPublished = false, IsDiscontinued = false };
 
         var response = await _client.PostAsJsonAsync(BaseUrl, request);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("isDraft", "IsDraft")]
+    [InlineData("isPublished", "IsPublished")]
+    [InlineData("isDiscontinued", "IsDiscontinued")]
+    public async Task Create_MissingFlag_Returns400WithFieldError(string field, string error)
+    {
+        var body = new System.Text.Json.Nodes.JsonObject
+        {
+            ["pkid"] = 20,
+            ["description"] = "Flags",
+            ["isDraft"] = false,
+            ["isPublished"] = false,
+            ["isDiscontinued"] = false,
+        };
+        body.Remove(field);
+
+        var response = await _client.PostAsJsonAsync(BaseUrl, body);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>();
+        Assert.True(problem.GetProperty("errors").TryGetProperty(error, out _));
     }
 
     [Fact]
@@ -182,7 +205,7 @@ public sealed class PublishStatusesEndpointTests : IDisposable
     [Fact]
     public async Task Create_DescriptionTooLong_Returns400()
     {
-        var request = new PublishStatusRequest { Pkid = 12, Description = new string('x', 51) };
+        var request = new PublishStatusRequest { Pkid = 12, Description = new string('x', 51), IsDraft = false, IsPublished = false, IsDiscontinued = false };
 
         var response = await _client.PostAsJsonAsync(BaseUrl, request);
 
@@ -194,7 +217,7 @@ public sealed class PublishStatusesEndpointTests : IDisposable
     [Fact]
     public async Task Update_ExistingStatus_Returns200AndPersists()
     {
-        var request = new PublishStatusRequest { Pkid = 3, Description = "下架", IsDiscontinued = true, IsDraft = true };
+        var request = new PublishStatusRequest { Pkid = 3, Description = "下架", IsDiscontinued = true, IsDraft = true, IsPublished = false };
 
         var response = await _client.PutAsJsonAsync(BaseUrl, request);
 
@@ -211,7 +234,7 @@ public sealed class PublishStatusesEndpointTests : IDisposable
     [Fact]
     public async Task Update_UnknownStatus_Returns404()
     {
-        var request = new PublishStatusRequest { Pkid = 99, Description = "Nobody" };
+        var request = new PublishStatusRequest { Pkid = 99, Description = "Nobody", IsDraft = false, IsPublished = false, IsDiscontinued = false };
 
         var response = await _client.PutAsJsonAsync(BaseUrl, request);
 
@@ -221,7 +244,7 @@ public sealed class PublishStatusesEndpointTests : IDisposable
     [Fact]
     public async Task Update_MissingDescription_Returns400()
     {
-        var request = new PublishStatusRequest { Pkid = 1, Description = "" };
+        var request = new PublishStatusRequest { Pkid = 1, Description = "", IsDraft = false, IsPublished = false, IsDiscontinued = false };
 
         var response = await _client.PutAsJsonAsync(BaseUrl, request);
 

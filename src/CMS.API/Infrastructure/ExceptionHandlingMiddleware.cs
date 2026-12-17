@@ -29,7 +29,7 @@ public class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Exception
 
             context.Response.Clear();
             context.Response.StatusCode = StatusCodes.Status500InternalServerError;
-            await context.Response.WriteAsJsonAsync(new { message = GenericMessage });
+            await context.Response.WriteAsJsonAsync(new { message = GenericMessage }, context.RequestAborted);
         }
     }
 }

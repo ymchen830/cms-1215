@@ -5,11 +5,13 @@
   ### Models
   - `{TABLE}.cs` — response model (with nav objects for FKs, subquery counts for n-n)
   - `{TABLE}Request.cs` — write DTO (FK pkids only; n-n as `List<int>`)
+  - Value-type properties in a Request are nullable (SonarQube S6964 under-posting): a required one is `int?`/`bool?` + `[Required]`, so a missing field is a 400 field error, not a silent 0/false; an IDENTITY `Pkid` is `int?` without `[Required]` (ignored on create), read with `.GetValueOrDefault()`
   - `{TABLE}Query.cs` — search DTO (Keyword?, FK pkids?, bool fields?, date ranges?)
 
   ### Repository
   - `I{TABLE}Repository.cs` + `{TABLE}Repository.cs`
   - Dapper only (no EF). Multi-map when JOINing nav objects.
+  - SQL text is always a `const`; never build it at runtime (no `+ where`, string interpolation or `string.Join` on conditions; SonarQube S2077). Search = `private const string QuerySql = SelectSql + " WHERE (@Keyword IS NULL OR x.Col LIKE @Keyword)" + " AND (@Flag IS NULL OR x.Flag = @Flag)" + OrderBySql + " OPTION (RECOMPILE)";` — every filter is passed, NULL when empty; build the values with `SqlFilter.Text` / `SqlFilter.Contains` / `SqlFilter.Date` (`date` params with `DbType.Date`). A locking variant is a second const (`SelectByIdLockedSql`), chosen with `?:`.
   - `nchar` columns: always `RTRIM()` in SQL
   - n-n: delete-then-reinsert on update; separate query on same connection for read
 
@@ -28,6 +30,8 @@
   ### List page
   - Session storage keys: `{table}-list-filters`, `{table}-list-sort`, `{table}-list-page`
   - Sortable/paginated `p-table`; filter drawer (`p-drawer`)
+  - Fire-and-forget navigation is written `void this.router.navigate(...)` (the returned Promise is deliberately not awaited; SonarQube S9383)
+  - Every header cell is `<th scope="col">` (accessibility; SonarQube Web:TableHeaderHasIdOrScopeCheck)
   - `p-select` in drawer: always `appendTo="body"`; mapped `{ pkid, label }[]` getter; `[filter]="true"` for 10+ options
   - `p-select` / `p-multiselect` with 100+ items: add `[virtualScroll]="true" [virtualScrollItemSize]="43"`
 

@@ -7,7 +7,8 @@ namespace CMS.API.Models;
 /// </summary>
 public class PartnerRequest
 {
-    public short Pkid { get; set; }
+    /// <summary>Optional: ignored on create; on update a missing pkid is 0, which matches no row.</summary>
+    public short? Pkid { get; set; }
 
     [Required]
     [StringLength(50)]
@@ -25,7 +26,9 @@ public class PartnerRequest
     [StringLength(50)]
     public string NameOnCourseDetailPage { get; set; } = string.Empty;
 
-    public int DisplayOrder { get; set; }
+    /// <summary>Nullable so that leaving it out is reported as missing, not saved as 0.</summary>
+    [Required]
+    public int? DisplayOrder { get; set; }
 
     [StringLength(50)]
     public string? ImageFilename { get; set; }

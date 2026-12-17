@@ -15,10 +15,10 @@ public class FakeCourseGroupRepository : ICourseGroupRepository
         new() { Pkid = 3, Description = "Security", CourseCount = 0, PartnerCourseGroupCount = 0 },
     ];
 
-    private static IEnumerable<CourseGroup> Ordered(IEnumerable<CourseGroup> source) =>
+    private static List<CourseGroup> Ordered(IEnumerable<CourseGroup> source) =>
         source.OrderBy(g => g.Pkid).ToList();
 
-    public Task<IEnumerable<CourseGroup>> GetAllAsync() => Task.FromResult(Ordered(_groups));
+    public Task<IEnumerable<CourseGroup>> GetAllAsync() => Task.FromResult<IEnumerable<CourseGroup>>(Ordered(_groups));
 
     public Task<IEnumerable<CourseGroup>> QueryAsync(CourseGroupQuery query)
     {
@@ -30,7 +30,7 @@ public class FakeCourseGroupRepository : ICourseGroupRepository
             result = result.Where(g => g.Description.Contains(k, StringComparison.OrdinalIgnoreCase));
         }
 
-        return Task.FromResult(Ordered(result));
+        return Task.FromResult<IEnumerable<CourseGroup>>(Ordered(result));
     }
 
     public Task<CourseGroup?> GetByIdAsync(short pkid) =>

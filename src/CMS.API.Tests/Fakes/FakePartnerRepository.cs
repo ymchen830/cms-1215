@@ -15,10 +15,10 @@ public class FakePartnerRepository : IPartnerRepository
         new() { Pkid = 3, Name = "Oracle", AppKey = "ORA", NameOnPartnerMenu = "甲骨文 Oracle", NameOnCourseDetailPage = "甲骨文", DisplayOrder = 3, ImageFilename = "oracle.png", CourseCount = 0, CertificationCount = 1, PartnerCourseGroupCount = 0 },
     ];
 
-    private IEnumerable<Partner> Ordered(IEnumerable<Partner> source) =>
+    private static List<Partner> Ordered(IEnumerable<Partner> source) =>
         source.OrderBy(p => p.DisplayOrder).ThenBy(p => p.Pkid).ToList();
 
-    public Task<IEnumerable<Partner>> GetAllAsync() => Task.FromResult(Ordered(_partners));
+    public Task<IEnumerable<Partner>> GetAllAsync() => Task.FromResult<IEnumerable<Partner>>(Ordered(_partners));
 
     public Task<IEnumerable<Partner>> QueryAsync(PartnerQuery query)
     {
@@ -32,7 +32,7 @@ public class FakePartnerRepository : IPartnerRepository
                                        || Has(p.NameOnCourseDetailPage) || Has(p.ImageFilename));
         }
 
-        return Task.FromResult(Ordered(result));
+        return Task.FromResult<IEnumerable<Partner>>(Ordered(result));
     }
 
     public Task<Partner?> GetByIdAsync(short pkid) =>
@@ -72,7 +72,7 @@ public class FakePartnerRepository : IPartnerRepository
         partner.AppKey = request.AppKey;
         partner.NameOnPartnerMenu = request.NameOnPartnerMenu;
         partner.NameOnCourseDetailPage = request.NameOnCourseDetailPage;
-        partner.DisplayOrder = request.DisplayOrder;
+        partner.DisplayOrder = request.DisplayOrder.GetValueOrDefault();
         partner.ImageFilename = string.IsNullOrWhiteSpace(request.ImageFilename) ? null : request.ImageFilename.Trim();
     }
 }

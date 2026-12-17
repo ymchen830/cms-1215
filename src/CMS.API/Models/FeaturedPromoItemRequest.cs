@@ -10,7 +10,8 @@ public class FeaturedPromoItemRequest
     public const byte MinSlot = 1;
     public const byte MaxSlot = 3;
 
-    public int Pkid { get; set; }
+    /// <summary>Optional: ignored on create; on update a missing pkid is 0, which matches no row.</summary>
+    public int? Pkid { get; set; }
 
     [Required]
     public DateOnly? ScheduleOn { get; set; }

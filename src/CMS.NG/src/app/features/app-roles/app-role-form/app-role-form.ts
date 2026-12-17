@@ -96,7 +96,7 @@ export class AppRoleForm implements OnInit {
       next: (role) => {
         this.saving.set(false);
         this.messages.add({ severity: 'success', summary: '儲存成功', detail: `角色 ${role.roleId} 已儲存` });
-        this.router.navigate(['/app-roles', role.roleId]);
+        void this.router.navigate(['/app-roles', role.roleId]);
       },
       error: (err: HttpErrorResponse) => {
         this.saving.set(false);
@@ -112,7 +112,7 @@ export class AppRoleForm implements OnInit {
   }
 
   cancel(): void {
-    this.router.navigate(this.isEdit ? ['/app-roles', this.editId] : ['/app-roles']);
+    void this.router.navigate(this.isEdit ? ['/app-roles', this.editId] : ['/app-roles']);
   }
 
   private errorDetail(err: HttpErrorResponse): string {

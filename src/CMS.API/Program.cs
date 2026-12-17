@@ -99,7 +99,7 @@ app.UseAuthorization();
 // Every controller requires an authenticated user; only [AllowAnonymous] ones (AuthController) are public.
 app.MapControllers().RequireAuthorization();
 
-app.Run();
+await app.RunAsync();
 
 // Exposed so the test project can use WebApplicationFactory<Program>.
 public partial class Program { }

@@ -16,9 +16,16 @@ function git(cwd, args) {
   }
 }
 
+/** text without the trailing characters that are in chars (a loop, not a regex: no backtracking) */
+function trimEnd(text, chars) {
+  let end = text.length;
+  while (end > 0 && chars.includes(text[end - 1])) end--;
+  return text.slice(0, end);
+}
+
 /** "https://host/owner/name.git", "git@host:owner/name.git", "C:/repos/name" -> "name" */
 function repoNameFromUrl(url) {
-  const last = url.replace(/[\\/]+$/, '').split(/[\\/:]/).pop() || '';
+  const last = trimEnd(url, '\\/').split(/[\\/:]/).pop() || '';
   return last.replace(/\.git$/i, '');
 }
 

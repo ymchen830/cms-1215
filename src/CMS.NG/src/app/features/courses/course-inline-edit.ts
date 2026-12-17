@@ -35,6 +35,11 @@ const LABELS: Record<EditableField, string> = {
   canRepeat: '允許重聽',
 };
 
+/** The column name of a field, as in the table header. */
+export function fieldLabel(field: EditableField): string {
+  return LABELS[field];
+}
+
 const MAX_LENGTH: Partial<Record<EditableField, number>> = { title: 200, courseId: 50, prodCourseId: 50 };
 const MAX_NUMBER: Partial<Record<EditableField, number>> = {
   hour: 32767,

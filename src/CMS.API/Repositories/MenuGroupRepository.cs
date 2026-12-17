@@ -26,6 +26,11 @@ public class MenuGroupRepository(IDbConnectionFactory connectionFactory, IRowAud
         FROM dbo.MenuGroup g
         """;
 
+    private const string SelectByIdSql = SelectSql + " WHERE g.pkid = @Pkid";
+
+    /// <summary>The same row, locked until the commit (UPDLOCK).</summary>
+    private const string SelectByIdLockedSql = SelectSql + " WITH (UPDLOCK) WHERE g.pkid = @Pkid";
+
     private const string SaveSortOrderSql = "UPDATE dbo.MenuGroup SET SortOrder = @SortOrder WHERE pkid = @Pkid;";
 
     public async Task<IEnumerable<MenuGroup>> GetAllAsync()
@@ -77,14 +82,14 @@ public class MenuGroupRepository(IDbConnectionFactory connectionFactory, IRowAud
 
         using var connection = connectionFactory.CreateConnection();
         using var transaction = await connection.OpenTransactionAsync();
-        var before = await GetByIdAsync(connection, transaction, request.Pkid);
+        var before = await GetByIdAsync(connection, transaction, request.Pkid.GetValueOrDefault());
         if (before is null)
         {
             return MenuWriteResult.NotFound;
         }
 
         var updated = await connection.ExecuteAsync(sql, Normalize(request), transaction);
-        var after = await GetByIdAsync(connection, transaction, request.Pkid);
+        var after = await GetByIdAsync(connection, transaction, request.Pkid.GetValueOrDefault());
         if (updated == 0 || after is null)
         {
             // Disposing the uncommitted transaction rolls it back.
@@ -143,11 +148,11 @@ public class MenuGroupRepository(IDbConnectionFactory connectionFactory, IRowAud
     /// </summary>
     private static Task<MenuGroup?> GetByIdAsync(IDbConnection connection, IDbTransaction? transaction, int pkid) =>
         connection.QuerySingleOrDefaultAsync<MenuGroup>(
-            SelectSql + (transaction is null ? "" : " WITH (UPDLOCK)") + " WHERE g.pkid = @Pkid", new { Pkid = pkid, MenuRoutes.MenuEditor }, transaction);
+            transaction is null ? SelectByIdSql : SelectByIdLockedSql, new { Pkid = pkid, MenuRoutes.MenuEditor }, transaction);
 
     private static object Normalize(MenuGroupRequest r) => new
     {
-        r.Pkid,
+        Pkid = r.Pkid.GetValueOrDefault(),
         LabelEn = r.LabelEn.Trim(),
         LabelZh = r.LabelZh.Trim(),
         r.Icon,

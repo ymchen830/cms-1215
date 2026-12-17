@@ -25,6 +25,15 @@ public class PartnerRepository(IDbConnectionFactory connectionFactory, IRowAudit
 
     private const string OrderBySql = " ORDER BY p.DisplayOrder ASC, p.pkid ASC";
 
+    /// <summary>
+    /// The search: fixed SQL in which each filter is a parameter, and a filter left empty (NULL) matches every row.
+    /// OPTION (RECOMPILE) lets SQL Server plan for the filters actually given.
+    /// </summary>
+    private const string QuerySql = SelectSql
+        + " WHERE (@Keyword IS NULL OR p.Name LIKE @Keyword OR p.AppKey LIKE @Keyword OR p.NameOnPartnerMenu LIKE @Keyword"
+        + " OR p.NameOnCourseDetailPage LIKE @Keyword OR p.ImageFilename LIKE @Keyword)"
+        + OrderBySql + " OPTION (RECOMPILE)";
+
     public async Task<IEnumerable<Partner>> GetAllAsync()
     {
         using var connection = connectionFactory.CreateConnection();
@@ -33,25 +42,10 @@ public class PartnerRepository(IDbConnectionFactory connectionFactory, IRowAudit
 
     public async Task<IEnumerable<Partner>> QueryAsync(PartnerQuery query)
     {
-        var conditions = new List<string>();
-        var parameters = new DynamicParameters();
-
-        if (!string.IsNullOrWhiteSpace(query.Keyword))
-        {
-            conditions.Add("""
-                (p.Name LIKE @Keyword
-                 OR p.AppKey LIKE @Keyword
-                 OR p.NameOnPartnerMenu LIKE @Keyword
-                 OR p.NameOnCourseDetailPage LIKE @Keyword
-                 OR p.ImageFilename LIKE @Keyword)
-                """);
-            parameters.Add("Keyword", $"%{EscapeLike(query.Keyword.Trim())}%");
-        }
-
-        var where = conditions.Count > 0 ? " WHERE " + string.Join(" AND ", conditions) : string.Empty;
+        var parameters = new { Keyword = SqlFilter.Contains(query.Keyword) };
 
         using var connection = connectionFactory.CreateConnection();
-        return await connection.QueryAsync<Partner>(SelectSql + where + OrderBySql, parameters);
+        return await connection.QueryAsync<Partner>(QuerySql, parameters);
     }
 
     public async Task<Partner?> GetByIdAsync(short pkid)
@@ -99,13 +93,13 @@ public class PartnerRepository(IDbConnectionFactory connectionFactory, IRowAudit
 
         using var connection = connectionFactory.CreateConnection();
         using var transaction = await connection.OpenTransactionAsync();
-        var before = await GetByIdAsync(connection, transaction, request.Pkid);
+        var before = await GetByIdAsync(connection, transaction, request.Pkid.GetValueOrDefault());
         if (before is null || await connection.ExecuteAsync(sql, Normalize(request), transaction) == 0)
         {
             return false; // disposing the uncommitted transaction rolls it back
         }
 
-        var after = (await GetByIdAsync(connection, transaction, request.Pkid))!;
+        var after = (await GetByIdAsync(connection, transaction, request.Pkid.GetValueOrDefault()))!;
         await audit.LogUpdateAsync(transaction, TableName, before, after);
         transaction.Commit();
         return true;
@@ -133,7 +127,7 @@ public class PartnerRepository(IDbConnectionFactory connectionFactory, IRowAudit
     /// <summary>Saves a blank ImageFilename as NULL.</summary>
     private static object Normalize(PartnerRequest r) => new
     {
-        r.Pkid,
+        Pkid = r.Pkid.GetValueOrDefault(),
         r.Name,
         r.AppKey,
         r.NameOnPartnerMenu,
@@ -141,7 +135,4 @@ public class PartnerRepository(IDbConnectionFactory connectionFactory, IRowAudit
         r.DisplayOrder,
         ImageFilename = string.IsNullOrWhiteSpace(r.ImageFilename) ? null : r.ImageFilename.Trim(),
     };
-
-    private static string EscapeLike(string value) =>
-        value.Replace("[", "[[]").Replace("%", "[%]").Replace("_", "[_]");
 }

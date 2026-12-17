@@ -22,6 +22,17 @@ public class PublishStatusRepository(IDbConnectionFactory connectionFactory, IRo
 
     private const string OrderBySql = " ORDER BY s.pkid ASC";
 
+    /// <summary>
+    /// The search: fixed SQL in which each filter is a parameter, and a filter left empty (NULL) matches every row.
+    /// OPTION (RECOMPILE) lets SQL Server plan for the filters actually given.
+    /// </summary>
+    private const string QuerySql = SelectSql
+        + " WHERE (@Keyword IS NULL OR s.Description LIKE @Keyword)"
+        + " AND (@IsDraft IS NULL OR s.IsDraft = @IsDraft)"
+        + " AND (@IsPublished IS NULL OR s.IsPublished = @IsPublished)"
+        + " AND (@IsDiscontinued IS NULL OR s.IsDiscontinued = @IsDiscontinued)"
+        + OrderBySql + " OPTION (RECOMPILE)";
+
     public async Task<IEnumerable<PublishStatus>> GetAllAsync()
     {
         using var connection = connectionFactory.CreateConnection();
@@ -30,37 +41,16 @@ public class PublishStatusRepository(IDbConnectionFactory connectionFactory, IRo
 
     public async Task<IEnumerable<PublishStatus>> QueryAsync(PublishStatusQuery query)
     {
-        var conditions = new List<string>();
-        var parameters = new DynamicParameters();
-
-        if (!string.IsNullOrWhiteSpace(query.Keyword))
+        var parameters = new
         {
-            conditions.Add("s.Description LIKE @Keyword");
-            parameters.Add("Keyword", $"%{EscapeLike(query.Keyword.Trim())}%");
-        }
-
-        if (query.IsDraft.HasValue)
-        {
-            conditions.Add("s.IsDraft = @IsDraft");
-            parameters.Add("IsDraft", query.IsDraft.Value);
-        }
-
-        if (query.IsPublished.HasValue)
-        {
-            conditions.Add("s.IsPublished = @IsPublished");
-            parameters.Add("IsPublished", query.IsPublished.Value);
-        }
-
-        if (query.IsDiscontinued.HasValue)
-        {
-            conditions.Add("s.IsDiscontinued = @IsDiscontinued");
-            parameters.Add("IsDiscontinued", query.IsDiscontinued.Value);
-        }
-
-        var where = conditions.Count > 0 ? " WHERE " + string.Join(" AND ", conditions) : string.Empty;
+            Keyword = SqlFilter.Contains(query.Keyword),
+            query.IsDraft,
+            query.IsPublished,
+            query.IsDiscontinued,
+        };
 
         using var connection = connectionFactory.CreateConnection();
-        return await connection.QueryAsync<PublishStatus>(SelectSql + where + OrderBySql, parameters);
+        return await connection.QueryAsync<PublishStatus>(QuerySql, parameters);
     }
 
     public async Task<PublishStatus?> GetByIdAsync(byte pkid)
@@ -140,7 +130,4 @@ public class PublishStatusRepository(IDbConnectionFactory connectionFactory, IRo
 
     private static Task<PublishStatus?> GetByIdAsync(IDbConnection connection, IDbTransaction? transaction, byte pkid) =>
         connection.QuerySingleOrDefaultAsync<PublishStatus>(SelectSql + " WHERE s.pkid = @Pkid", new { Pkid = pkid }, transaction);
-
-    private static string EscapeLike(string value) =>
-        value.Replace("[", "[[]").Replace("%", "[%]").Replace("_", "[_]");
 }

@@ -35,13 +35,13 @@ export class PublishStatusDetail implements OnInit {
   }
 
   back(): void {
-    this.router.navigate(['/publish-statuses']);
+    void this.router.navigate(['/publish-statuses']);
   }
 
   edit(): void {
     const status = this.status();
     if (status) {
-      this.router.navigate(['/publish-statuses', status.pkid, 'edit']);
+      void this.router.navigate(['/publish-statuses', status.pkid, 'edit']);
     }
   }
 }

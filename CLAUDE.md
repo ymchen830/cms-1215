@@ -24,7 +24,7 @@ First-time setup: see [docs/setup-notes.md](docs/setup-notes.md).
 ## Rules
 - Backend per table: `Models/{Table}.cs`, `{Table}Request.cs`, `{Table}Query.cs`; `I{Table}Repository` + `{Table}Repository`; `{Table}sController` at `/api/{plural}`. Register the repository in `Program.cs`.
 - `PUT` takes pkid from the body; search is `POST /api/{plural}/query`; FK dropdowns use `/api/lookups/{plural}`.
-- SQL: parameterized Dapper only; `RTRIM()` every `nchar` column; `date`/`time` map to `DateOnly`/`TimeOnly`.
+- SQL: parameterized Dapper only, SQL text always a `const` (search filters as `(@X IS NULL OR ...)`, see `AppRoleRepository.QuerySql`); `RTRIM()` every `nchar` column; `date`/`time` map to `DateOnly`/`TimeOnly`.
 - Every new repository needs a fake in `CMS.API.Tests/Fakes`, swapped in `CmsApiFactory`, plus endpoint tests.
 - Frontend per table: `features/{table-plural}/` with `{table}-list`, `-detail`, `-form`, `{table}.model.ts`, `{table}.service.ts`; add routes in `app.routes.ts`.
 - The sidebar menu lives in the database (`MenuGroup`, `MenuItem`, `AppRoleMenuItem`), never in the client. Add a new feature's entry page to the initial menu in `database/menu.sql`, and `INSERT` it into existing databases. Menus only decide what is shown: an Admin-only feature still needs `adminGuard` on its routes and `[Authorize(Roles = AuthRoles.Admin)]` on its controller.

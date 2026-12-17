@@ -30,6 +30,15 @@ public class FeaturedPromoItemRepository(IDbConnectionFactory connectionFactory,
 
     private const string OrderBySql = " ORDER BY f.ScheduleOn ASC, f.TrainingCenter_pkid ASC, f.Slot ASC";
 
+    /// <summary>
+    /// The search: fixed SQL in which each filter is a parameter, and a filter left empty (NULL) matches every row.
+    /// OPTION (RECOMPILE) lets SQL Server plan for the filters actually given.
+    /// </summary>
+    private const string QuerySql = SelectSql
+        + " WHERE (@TrainingCenterPkid IS NULL OR f.TrainingCenter_pkid = @TrainingCenterPkid)"
+        + " AND (@Monday IS NULL OR f.ScheduleOn BETWEEN @Monday AND @Sunday)"
+        + OrderBySql + " OPTION (RECOMPILE)";
+
     private const string SplitOn = "Pkid,Pkid";
 
     public async Task<IEnumerable<FeaturedPromoItem>> GetAllAsync()
@@ -40,26 +49,13 @@ public class FeaturedPromoItemRepository(IDbConnectionFactory connectionFactory,
 
     public async Task<IEnumerable<FeaturedPromoItem>> QueryAsync(FeaturedPromoItemQuery query)
     {
-        var conditions = new List<string>();
-        var parameters = new DynamicParameters();
-
-        if (query.TrainingCenterPkid.HasValue)
-        {
-            conditions.Add("f.TrainingCenter_pkid = @TrainingCenterPkid");
-            parameters.Add("TrainingCenterPkid", query.TrainingCenterPkid.Value);
-        }
-
-        if (query.GetWeekRange() is { } week)
-        {
-            conditions.Add("f.ScheduleOn BETWEEN @Monday AND @Sunday");
-            parameters.Add("Monday", week.Monday.ToDateTime(TimeOnly.MinValue), DbType.Date);
-            parameters.Add("Sunday", week.Sunday.ToDateTime(TimeOnly.MinValue), DbType.Date);
-        }
-
-        var where = conditions.Count > 0 ? " WHERE " + string.Join(" AND ", conditions) : string.Empty;
+        var week = query.GetWeekRange();
+        var parameters = new DynamicParameters(new { query.TrainingCenterPkid });
+        parameters.Add("Monday", week?.Monday.ToDateTime(TimeOnly.MinValue), DbType.Date);
+        parameters.Add("Sunday", week?.Sunday.ToDateTime(TimeOnly.MinValue), DbType.Date);
 
         using var connection = connectionFactory.CreateConnection();
-        return await QueryItemsAsync(connection, SelectSql + where + OrderBySql, parameters);
+        return await QueryItemsAsync(connection, QuerySql, parameters);
     }
 
     public async Task<FeaturedPromoItem?> GetByIdAsync(int pkid)
@@ -123,13 +119,13 @@ public class FeaturedPromoItemRepository(IDbConnectionFactory connectionFactory,
 
         using var connection = connectionFactory.CreateConnection();
         using var transaction = await connection.OpenTransactionAsync();
-        var before = await GetByIdAsync(connection, request.Pkid, transaction);
+        var before = await GetByIdAsync(connection, request.Pkid.GetValueOrDefault(), transaction);
         if (before is null || await connection.ExecuteAsync(sql, Normalize(request), transaction) == 0)
         {
             return false; // disposing the uncommitted transaction rolls it back
         }
 
-        var after = (await GetByIdAsync(connection, request.Pkid, transaction))!;
+        var after = (await GetByIdAsync(connection, request.Pkid.GetValueOrDefault(), transaction))!;
         await audit.LogUpdateAsync(transaction, TableName, before, after);
         transaction.Commit();
         return true;
@@ -220,7 +216,7 @@ public class FeaturedPromoItemRepository(IDbConnectionFactory connectionFactory,
 
     private static object Normalize(FeaturedPromoItemRequest r) => new
     {
-        r.Pkid,
+        Pkid = r.Pkid.GetValueOrDefault(),
         r.ScheduleOn,
         r.TrainingCenterPkid,
         r.Slot,
