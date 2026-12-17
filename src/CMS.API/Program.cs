@@ -76,6 +76,7 @@ builder.Services.AddScoped<IAppRoleMenuItemRepository, AppRoleMenuItemRepository
 builder.Services.AddScoped<IAuthRepository, AuthRepository>();
 builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
 builder.Services.AddScoped<IAgentTokenSessionRepository, AgentTokenSessionRepository>();
+builder.Services.AddScoped<IAgentTokenDailyRepository, AgentTokenDailyRepository>();
 
 var app = builder.Build();
 
