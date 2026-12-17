@@ -21,6 +21,11 @@ public class AppRoleMenuItemRepository(IDbConnectionFactory connectionFactory, I
         FROM dbo.AppRoleMenuItem a
         """;
 
+    private const string RoleSql = "SELECT r.pkid AS Pkid, r.RoleId FROM dbo.AppRole r WHERE r.RoleId = @RoleId";
+
+    /// <summary>The same role, locked until the commit (UPDLOCK).</summary>
+    private const string RoleLockedSql = "SELECT r.pkid AS Pkid, r.RoleId FROM dbo.AppRole r WITH (UPDLOCK) WHERE r.RoleId = @RoleId";
+
     public async Task<IEnumerable<AppRoleMenuItem>> GetAllAsync()
     {
         using var connection = connectionFactory.CreateConnection();
@@ -114,9 +119,7 @@ public class AppRoleMenuItemRepository(IDbConnectionFactory connectionFactory, I
         IDbConnection connection, IDbTransaction? transaction, string roleId)
     {
         // When replacing, lock the role until the commit, so that two saves for it run one after the other.
-        var sql = "SELECT r.pkid AS Pkid, r.RoleId FROM dbo.AppRole r"
-            + (transaction is null ? "" : " WITH (UPDLOCK)")
-            + " WHERE r.RoleId = @RoleId";
+        var sql = transaction is null ? RoleSql : RoleLockedSql;
         var authorization = await connection.QuerySingleOrDefaultAsync<MenuAuthorization>(sql, new { RoleId = roleId }, transaction);
         if (authorization is not null)
         {

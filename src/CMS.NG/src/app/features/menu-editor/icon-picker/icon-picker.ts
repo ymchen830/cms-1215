@@ -14,7 +14,7 @@ interface IconOption {
 const toOption = (value: string): IconOption => ({ value, name: value.replace('pi pi-', '') });
 
 const ALL_ICONS = Object.values(PrimeIcons as unknown as Record<string, string>)
-  .sort()
+  .sort((a, b) => a.localeCompare(b))
   .map(toOption);
 
 /** The icon of a menu group or item, as a field of a dialog's form: a searchable dropdown of PrimeIcons with previews. */

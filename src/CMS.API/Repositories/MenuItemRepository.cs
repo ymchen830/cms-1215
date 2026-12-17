@@ -31,6 +31,11 @@ public class MenuItemRepository(IDbConnectionFactory connectionFactory, IRowAudi
         FROM dbo.MenuItem i
         """;
 
+    private const string SelectByIdSql = SelectSql + " WHERE i.pkid = @Pkid";
+
+    /// <summary>The same row, locked until the commit (UPDLOCK).</summary>
+    private const string SelectByIdLockedSql = SelectSql + " WITH (UPDLOCK) WHERE i.pkid = @Pkid";
+
     private const string SaveSortOrderSql = "UPDATE dbo.MenuItem SET SortOrder = @SortOrder WHERE pkid = @Pkid;";
 
     public async Task<IEnumerable<MenuItem>> GetAllAsync()
@@ -201,7 +206,7 @@ public class MenuItemRepository(IDbConnectionFactory connectionFactory, IRowAudi
     /// <summary>In a transaction the item is locked until the commit: what is checked is what gets changed.</summary>
     private static Task<MenuItem?> GetByIdAsync(IDbConnection connection, IDbTransaction? transaction, int pkid) =>
         connection.QuerySingleOrDefaultAsync<MenuItem>(
-            SelectSql + (transaction is null ? "" : " WITH (UPDLOCK)") + " WHERE i.pkid = @Pkid",
+            transaction is null ? SelectByIdSql : SelectByIdLockedSql,
             new { Pkid = pkid, AuthRoles.Admin, MenuRoutes.MenuEditor }, transaction);
 
     private static object Normalize(MenuItemRequest r, int sortOrder) => new

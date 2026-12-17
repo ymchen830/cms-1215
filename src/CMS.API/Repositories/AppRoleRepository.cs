@@ -21,6 +21,16 @@ public class AppRoleRepository(IDbConnectionFactory connectionFactory, IRowAudit
 
     private const string OrderBySql = " ORDER BY r.RoleId ASC";
 
+    /// <summary>
+    /// The search: fixed SQL in which each filter is a parameter, and a filter left empty (NULL) matches every row.
+    /// OPTION (RECOMPILE) lets SQL Server plan for the filters actually given.
+    /// </summary>
+    private const string QuerySql = SelectSql
+        + " WHERE (@Keyword IS NULL OR r.RoleId LIKE @Keyword OR r.RoleName LIKE @Keyword OR r.Description LIKE @Keyword)"
+        + " AND (@PermissionLevelMin IS NULL OR r.PermissionLevel >= @PermissionLevelMin)"
+        + " AND (@PermissionLevelMax IS NULL OR r.PermissionLevel <= @PermissionLevelMax)"
+        + OrderBySql + " OPTION (RECOMPILE)";
+
     public async Task<IEnumerable<AppRole>> GetAllAsync()
     {
         using var connection = connectionFactory.CreateConnection();
@@ -29,31 +39,15 @@ public class AppRoleRepository(IDbConnectionFactory connectionFactory, IRowAudit
 
     public async Task<IEnumerable<AppRole>> QueryAsync(AppRoleQuery query)
     {
-        var conditions = new List<string>();
-        var parameters = new DynamicParameters();
-
-        if (!string.IsNullOrWhiteSpace(query.Keyword))
+        var parameters = new
         {
-            conditions.Add("(r.RoleId LIKE @Keyword OR r.RoleName LIKE @Keyword OR r.Description LIKE @Keyword)");
-            parameters.Add("Keyword", $"%{EscapeLike(query.Keyword.Trim())}%");
-        }
-
-        if (query.PermissionLevelMin.HasValue)
-        {
-            conditions.Add("r.PermissionLevel >= @PermissionLevelMin");
-            parameters.Add("PermissionLevelMin", query.PermissionLevelMin.Value);
-        }
-
-        if (query.PermissionLevelMax.HasValue)
-        {
-            conditions.Add("r.PermissionLevel <= @PermissionLevelMax");
-            parameters.Add("PermissionLevelMax", query.PermissionLevelMax.Value);
-        }
-
-        var where = conditions.Count > 0 ? " WHERE " + string.Join(" AND ", conditions) : string.Empty;
+            Keyword = SqlFilter.Contains(query.Keyword),
+            query.PermissionLevelMin,
+            query.PermissionLevelMax,
+        };
 
         using var connection = connectionFactory.CreateConnection();
-        return await connection.QueryAsync<AppRole>(SelectSql + where + OrderBySql, parameters);
+        return await connection.QueryAsync<AppRole>(QuerySql, parameters);
     }
 
     public async Task<AppRole?> GetByIdAsync(string roleId)
@@ -127,7 +121,4 @@ public class AppRoleRepository(IDbConnectionFactory connectionFactory, IRowAudit
 
     private static Task<AppRole?> GetByIdAsync(IDbConnection connection, IDbTransaction? transaction, string roleId) =>
         connection.QuerySingleOrDefaultAsync<AppRole>(SelectSql + " WHERE r.RoleId = @RoleId", new { RoleId = roleId }, transaction);
-
-    private static string EscapeLike(string value) =>
-        value.Replace("[", "[[]").Replace("%", "[%]").Replace("_", "[_]");
 }
