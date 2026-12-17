@@ -190,7 +190,12 @@ export class AppUserList implements OnInit {
         this.load();
       },
       error: (err: HttpErrorResponse) => {
-        const detail = err.status === 404 ? '找不到此使用者' : '無法刪除使用者';
+        const detail =
+          err.status === 404
+            ? '找不到此使用者'
+            : err.status === 409
+              ? (err.error?.message ?? '此使用者仍有相關記錄，無法刪除') // the API says why, e.g. agent token usage
+              : '無法刪除使用者';
         if (!isServerError(err)) {
           this.messages.add({ severity: 'error', summary: '刪除失敗', detail });
         }

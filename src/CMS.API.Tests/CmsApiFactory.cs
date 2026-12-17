@@ -105,8 +105,10 @@ public class CmsApiFactory : WebApplicationFactory<Program>
             services.RemoveAll<IRowAuditRepository>();
             services.AddSingleton<IRowAuditRepository, FakeRowAuditRepository>();
 
+            // One instance: FakeAppUserRepository reads its rows, as the FK from AgentTokenSession to AppUser does.
+            services.AddSingleton<FakeAgentTokenSessionRepository>();
             services.RemoveAll<IAgentTokenSessionRepository>();
-            services.AddSingleton<IAgentTokenSessionRepository, FakeAgentTokenSessionRepository>();
+            services.AddSingleton<IAgentTokenSessionRepository>(sp => sp.GetRequiredService<FakeAgentTokenSessionRepository>());
 
             services.RemoveAll<IAgentTokenDailyRepository>();
             services.AddSingleton<IAgentTokenDailyRepository, FakeAgentTokenDailyRepository>();
