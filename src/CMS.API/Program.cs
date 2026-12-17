@@ -34,15 +34,8 @@ builder.Services.AddSwaggerGen(options =>
     options.AddSecurityRequirement(new OpenApiSecurityRequirement { [bearer] = [] });
 
     // The agent token report endpoint takes the shared key (AgentTokenReport:ApiKey) instead of a JWT.
-    var apiKey = new OpenApiSecurityScheme
-    {
-        Name = AgentReportApiKey.HeaderName,
-        Type = SecuritySchemeType.ApiKey,
-        In = ParameterLocation.Header,
-        Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "ApiKey" },
-    };
-    options.AddSecurityDefinition("ApiKey", apiKey);
-    options.AddSecurityRequirement(new OpenApiSecurityRequirement { [apiKey] = [] });
+    options.AddSecurityDefinition(AgentReportApiKeySwagger.SchemeId, AgentReportApiKeySwagger.Scheme);
+    options.OperationFilter<AgentReportApiKeySwagger>();
 });
 
 // JWT bearer authentication; the signing key comes from SysConfig 'appConfig'.symmetricSecurityKey.

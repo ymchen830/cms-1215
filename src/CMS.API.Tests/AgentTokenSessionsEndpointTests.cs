@@ -20,7 +20,7 @@ public sealed class AgentTokenSessionsEndpointTests : IDisposable
     {
         // The hook has no JWT: only the API key.
         _client = _factory.CreateAnonymousClient();
-        _client.DefaultRequestHeaders.Add(AgentReportApiKey.HeaderName, CmsApiFactory.TestAgentReportApiKey);
+        _client.DefaultRequestHeaders.Add(AgentReportApiKeyAttribute.HeaderName, CmsApiFactory.TestAgentReportApiKey);
     }
 
     public void Dispose()
@@ -71,7 +71,7 @@ public sealed class AgentTokenSessionsEndpointTests : IDisposable
     public async Task Submit_WithoutTheRightApiKey_Returns401_AndStoresNothing(string? apiKey)
     {
         using var client = _factory.CreateAnonymousClient();
-        if (apiKey is not null) client.DefaultRequestHeaders.Add(AgentReportApiKey.HeaderName, apiKey);
+        if (apiKey is not null) client.DefaultRequestHeaders.Add(AgentReportApiKeyAttribute.HeaderName, apiKey);
 
         var response = await client.PostAsJsonAsync(Url, Report());
 
@@ -113,6 +113,9 @@ public sealed class AgentTokenSessionsEndpointTests : IDisposable
         """{"sessionId":"s","userId":"alice@example.com","project":"p","items":[{"usageDate":"2026-12-01","model":"m","inputTokens":1,"outputTokens":1,"cacheWriteTokens":-1,"cacheReadTokens":1}]}""",
         """{"sessionId":"s","userId":"alice@example.com","project":"p","items":[{"usageDate":"2026-12-01","model":"m","inputTokens":1,"outputTokens":1,"cacheWriteTokens":1,"cacheReadTokens":-1}]}""",
         """{"sessionId":"s","userId":"alice@example.com","project":"p","items":[ITEM,{"usageDate":"2026-12-01","model":"m","inputTokens":1,"outputTokens":1,"cacheWriteTokens":1}]}""",
+        """{"sessionId":"s","userId":"alice@example.com","project":"p","items":[ITEM,null]}""",
+        // the input tokens together are more than a bigint holds
+        """{"sessionId":"s","userId":"alice@example.com","project":"p","items":[{"usageDate":"2026-12-01","model":"m","inputTokens":9223372036854775807,"outputTokens":1,"cacheWriteTokens":1,"cacheReadTokens":0}]}""",
     };
 
     private const string ValidItemJson = """{"usageDate":"2026-12-01","model":"m","inputTokens":1,"outputTokens":1,"cacheWriteTokens":1,"cacheReadTokens":1}""";
@@ -194,7 +197,7 @@ public sealed class AgentTokenSessionsEndpointTests : IDisposable
             s.AddSingleton<TimeProvider>(new FixedTimeProvider(new DateTimeOffset(2026, 12, 17, 16, 30, 0, TimeSpan.Zero)))));
         using var client = factory.CreateClient();
         client.DefaultRequestHeaders.Authorization = null;
-        client.DefaultRequestHeaders.Add(AgentReportApiKey.HeaderName, CmsApiFactory.TestAgentReportApiKey);
+        client.DefaultRequestHeaders.Add(AgentReportApiKeyAttribute.HeaderName, CmsApiFactory.TestAgentReportApiKey);
 
         var response = await client.PostAsJsonAsync(Url, Report(items: [Item(usageDate)]));
 
@@ -251,5 +254,21 @@ public sealed class AgentTokenSessionsEndpointTests : IDisposable
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         var row = Assert.Single(Rows);
         Assert.Equal(("bob@example.com", "bobs"), (row.UserId, row.Model));
+    }
+
+    // ---------- Swagger ----------
+
+    [Fact]
+    public async Task Swagger_AsksForTheApiKeyOnlyOnThisEndpoint()
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(await _client.GetStringAsync("/swagger/v1/swagger.json"));
+        var paths = doc.RootElement.GetProperty("paths");
+
+        string Schemes(string path, string method) => string.Join(",", paths.GetProperty(path).GetProperty(method)
+            .TryGetProperty("security", out var security) ? security.EnumerateArray().SelectMany(r => r.EnumerateObject().Select(p => p.Name)) : ["(global)"]);
+
+        Assert.Equal("ApiKey", Schemes(Url, "post"));
+        Assert.Equal("(global)", Schemes("/api/menuItems", "get"));
+        Assert.Equal(["Bearer"], doc.RootElement.GetProperty("security").EnumerateArray().SelectMany(r => r.EnumerateObject().Select(p => p.Name)));
     }
 }

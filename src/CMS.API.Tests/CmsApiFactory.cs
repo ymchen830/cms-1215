@@ -50,7 +50,7 @@ public class CmsApiFactory : WebApplicationFactory<Program>
     {
         builder.ConfigureAppConfiguration(config => config.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            [AgentReportApiKey.ConfigKey] = TestAgentReportApiKey,
+            [AgentReportApiKeyAttribute.ConfigKey] = TestAgentReportApiKey,
         }));
 
         builder.ConfigureServices(services =>

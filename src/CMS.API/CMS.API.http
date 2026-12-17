@@ -1,4 +1,6 @@
 @CMS.API_HostAddress = http://localhost:5000
+# Your local AgentTokenReport:ApiKey (never commit a real one).
+@AgentReportApiKey = put-your-local-key-here
 
 GET {{CMS.API_HostAddress}}/api/appRoles
 Accept: application/json
@@ -17,10 +19,10 @@ Accept: application/json
 
 ###
 
-# Agent token report, as the SessionEnd hook sends it. The key is AgentTokenReport:ApiKey (appsettings.Development.json).
+# Agent token report, as the SessionEnd hook sends it. userId must be an active AppUser.
 POST {{CMS.API_HostAddress}}/api/agent-token-sessions
 Content-Type: application/json
-X-Api-Key: dev-agent-report-key
+X-Api-Key: {{AgentReportApiKey}}
 
 {
   "sessionId": "demo-session-1",

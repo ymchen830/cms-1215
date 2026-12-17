@@ -215,7 +215,7 @@ public sealed class AuthorizationTests : IDisposable
 
         Assert.Equal([nameof(AgentTokenSessionsController), nameof(AuthController)], anonymous.Select(t => t.Name).Order());
         Assert.All(anonymous.Where(t => t != typeof(AuthController)),
-            t => Assert.NotNull(t.GetCustomAttribute<AgentReportApiKey>()));
+            t => Assert.NotNull(t.GetCustomAttribute<AgentReportApiKeyAttribute>()));
     }
 
     // ---------- helpers ----------

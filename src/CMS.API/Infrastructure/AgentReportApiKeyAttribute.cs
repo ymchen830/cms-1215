@@ -9,8 +9,8 @@ namespace CMS.API.Infrastructure;
 /// Lets a request through only with the shared agent report key in the X-Api-Key header (setting AgentTokenReport:ApiKey).
 /// Used instead of a JWT by the SessionEnd hook, which cannot sign in. With no key configured, every request gets 401.
 /// </summary>
-[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
-public sealed class AgentReportApiKey : Attribute, IAuthorizationFilter
+[AttributeUsage(AttributeTargets.Class)]
+public sealed class AgentReportApiKeyAttribute : Attribute, IAuthorizationFilter
 {
     public const string HeaderName = "X-Api-Key";
     public const string ConfigKey = "AgentTokenReport:ApiKey";

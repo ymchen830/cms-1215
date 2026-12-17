@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using CMS.API.Infrastructure;
 using CMS.API.Models;
 using CMS.API.Repositories;
@@ -24,6 +25,19 @@ public class AgentTokenSessionsController(IAgentTokenSessionRepository repositor
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Submit([FromBody] AgentTokenSessionRequest request)
     {
+        // Model validation skips null entries of a list.
+        if (request.Items!.Any(item => item is null))
+        {
+            ModelState.AddModelError(nameof(request.Items), "An item cannot be null.");
+            return ValidationProblem(ModelState);
+        }
+
+        if (request.Items!.Any(item => !TryTotalInput(item, out _)))
+        {
+            ModelState.AddModelError(nameof(request.Items), "Too many input tokens.");
+            return ValidationProblem(ModelState);
+        }
+
         var user = await users.GetByIdAsync(request.UserId);
         if (user is null || !user.IsActive)
         {
@@ -63,10 +77,10 @@ public class AgentTokenSessionsController(IAgentTokenSessionRepository repositor
             UsageDate = item.UsageDate!.Value,
             Project = request.Project.Trim(),
             Model = item.Model.Trim(),
-            TokensIn = item.InputTokens!.Value + item.CacheWriteTokens!.Value + item.CacheReadTokens!.Value,
+            TokensIn = TryTotalInput(item, out var tokensIn) ? tokensIn : throw new UnreachableException(),
             TokensOut = item.OutputTokens!.Value,
-            CacheWriteTokens = item.CacheWriteTokens.Value,
-            CacheReadTokens = item.CacheReadTokens.Value,
+            CacheWriteTokens = item.CacheWriteTokens!.Value,
+            CacheReadTokens = item.CacheReadTokens!.Value,
         }).ToList();
 
         if (rows.Count == 0)
@@ -77,5 +91,20 @@ public class AgentTokenSessionsController(IAgentTokenSessionRepository repositor
         return await repository.ReplaceSessionAsync(sessionId, user!.UserId, rows)
             ? NoContent()
             : Conflict(new { message = SessionOfAnotherUserMessage });
+    }
+
+    /// <summary>Every input token: plain input + cache write + cache read. False: more than a bigint holds.</summary>
+    private static bool TryTotalInput(AgentTokenSessionItem item, out long total)
+    {
+        try
+        {
+            total = checked(item.InputTokens!.Value + item.CacheWriteTokens!.Value + item.CacheReadTokens!.Value);
+            return true;
+        }
+        catch (OverflowException)
+        {
+            total = 0;
+            return false;
+        }
     }
 }
