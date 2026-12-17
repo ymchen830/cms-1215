@@ -13,6 +13,7 @@ namespace CMS.API.Tests;
 public sealed class FeaturedPromoItemsEndpointTests : IDisposable
 {
     private const string BaseUrl = "/api/featuredPromoItems";
+    private static readonly System.Text.Json.JsonSerializerOptions WebJson = new(System.Text.Json.JsonSerializerDefaults.Web);
 
     private readonly CmsApiFactory _factory = new();
     private readonly HttpClient _client;
@@ -268,7 +269,7 @@ public sealed class FeaturedPromoItemsEndpointTests : IDisposable
     public async Task Create_MissingRequiredField_Returns400(string field)
     {
         var body = System.Text.Json.JsonSerializer.SerializeToNode(
-            ValidRequest(), new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web))!
+            ValidRequest(), WebJson)!
             .AsObject();
         body.Remove(field);
 
