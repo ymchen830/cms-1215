@@ -8,7 +8,9 @@
 </ng-template>
 
 <ng-template #textEditor>
+  <label for="course-cell-editor" class="visually-hidden">{{ editingLabel() }}</label>
   <input
+    id="course-cell-editor"
     pInputText
     fluid
     class="cell-input"
