@@ -85,7 +85,7 @@ API 驗證報告後寫入資料庫。同一個 session 重送（例如 `/resume`
 - 四種 token 數都為 0 的 item 直接略過；略過後若沒有剩下任何 item，視為成功但不寫入。
 - SessionId 已存在且屬於另一位 UserId → 409。
 - 寫入：在同一個交易中，先刪除該 SessionId 的所有列，再插入這次的 items（取代語意，不是累加）。
-- 費用：伺服器依設定檔中 `ModelPricing` 每個 model id 的四種單價（USD / 百萬 token：input、output、cache write、cache read）計算。找不到模型時 Cost 為 NULL 並記錄 warning log。實作時依官方當下價格填入設定。
+- 費用：伺服器依設定檔中 `ModelPricing` 每個 model id（不分大小寫）的五種單價（USD / 百萬 token：Input、Output、CacheWrite5m、CacheWrite1h、CacheRead）計算：Cost = input × Input ＋ output × Output ＋ (CacheWriteTokens − CacheWrite1hTokens) × CacheWrite5m ＋ CacheWrite1hTokens × CacheWrite1h ＋ CacheReadTokens × CacheRead，四捨五入到小數 6 位。input 是純 input（不是 TokensIn）。Haiku 5.5 一律用 ≤ 100k 的價格。找不到模型（或五種單價不全）時 Cost 為 NULL 並記錄 warning log（含 model id）；費用超過 decimal(18,6) 能存的值時回 400。實作時依官方當下價格填入設定。
 
 ### 報表 API
 

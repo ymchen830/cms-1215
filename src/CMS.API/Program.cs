@@ -53,6 +53,7 @@ builder.Services.AddCors(options =>
 
 builder.Services.AddSingleton<IDbConnectionFactory, SqlConnectionFactory>();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<ModelPricing>(); // prices from the ModelPricing settings
 
 // Row audit: reads the signed-in user from the current request's JWT, so it needs IHttpContextAccessor.
 builder.Services.AddHttpContextAccessor();
