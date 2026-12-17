@@ -1,9 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import jsQR from 'jsqr';
 import { auditBadgeTarget, provideRowAuditStub } from '../../../core/row-audit/row-audit.testing';
 import { Course } from '../course.model';
+import { CoursePrintSheet } from '../course-print-sheet/course-print-sheet';
 import { CourseService } from '../course.service';
 import { CourseDetail } from './course-detail';
 
@@ -188,6 +190,62 @@ describe('CourseDetail', () => {
     (el().querySelector('.back-btn button') as HTMLButtonElement).click();
 
     expect(router.navigate).toHaveBeenCalledWith(['/courses']);
+  });
+
+  describe('print / save as PDF', () => {
+    it('shows the print button once the course is loaded', () => {
+      create();
+
+      expect(el().querySelector('.print-btn')).not.toBeNull();
+    });
+
+    it('shows no print button while loading', () => {
+      service.getById.and.returnValue(new Subject<Course>());
+      create();
+
+      expect(el().querySelector('.print-btn')).toBeNull();
+    });
+
+    it('shows no print button when the course is missing', () => {
+      service.getById.and.returnValue(throwError(() => ({ status: 404 })));
+      create();
+
+      expect(el().querySelector('.print-btn')).toBeNull();
+    });
+
+    it('opens the browser print dialog', () => {
+      create();
+      const print = spyOn(window, 'print');
+
+      (el().querySelector('.print-btn button') as HTMLButtonElement).click();
+
+      expect(print).toHaveBeenCalledTimes(1);
+    });
+
+    it('hands the course, its QR code and the load time to the print sheet', async () => {
+      jasmine.clock().install();
+      try {
+        jasmine.clock().mockDate(new Date(2026, 11, 17, 9, 5));
+        create();
+      } finally {
+        jasmine.clock().uninstall();
+      }
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const sheet = fixture.debugElement.query(By.directive(CoursePrintSheet)).componentInstance as CoursePrintSheet;
+      expect(sheet.course()).toEqual(azure);
+      expect(sheet.qrDataUrl()).toBe(fixture.componentInstance.qrDataUrl());
+      expect(sheet.qrDataUrl()).toMatch(/^data:image\/png;base64,/);
+      expect(sheet.loadedAt()).toEqual(new Date(2026, 11, 17, 9, 5));
+    });
+
+    it('renders no print sheet when the course is missing', () => {
+      service.getById.and.returnValue(throwError(() => ({ status: 404 })));
+      create();
+
+      expect(fixture.debugElement.query(By.directive(CoursePrintSheet))).toBeNull();
+    });
   });
 
   it('shows the change history badge of this record in the toolbar', () => {

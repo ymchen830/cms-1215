@@ -1,0 +1,112 @@
+:host {
+  display: block;
+  color: #1f2937;
+  font-size: 11pt;
+  line-height: 1.5;
+}
+
+.brand {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 4px;
+  border-bottom: 2px solid #1f2937;
+  font-size: 10pt;
+}
+
+.hero {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  margin: 1rem 0 0.75rem;
+  break-inside: avoid;
+
+  h1 {
+    margin: 0;
+    font-size: 20pt;
+    line-height: 1.25;
+  }
+
+  .official-title {
+    margin: 0.25rem 0 0;
+    color: #6b7280;
+  }
+}
+
+.qr {
+  flex: none;
+  width: 30mm;
+  margin: 0;
+  text-align: center;
+  font-size: 9pt;
+
+  .print-qr-image {
+    display: block;
+    width: 30mm;
+    height: 30mm;
+  }
+
+  .course-code {
+    display: block;
+    font-weight: 600;
+  }
+
+  .scan-hint {
+    color: #6b7280;
+  }
+}
+
+.facts {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  margin: 0 0 1rem;
+  border: 1px solid #1f2937;
+  break-inside: avoid;
+
+  .fact {
+    padding: 0.4rem 0.6rem;
+    border-right: 1px solid #d1d5db;
+
+    &:last-child {
+      border-right: 0;
+    }
+  }
+
+  dt {
+    font-size: 9pt;
+    color: #6b7280;
+  }
+
+  dd {
+    margin: 0;
+    font-size: 13pt;
+    font-weight: 600;
+  }
+}
+
+.block {
+  h2 {
+    margin: 0.9rem 0 0.3rem;
+    padding-bottom: 2px;
+    border-bottom: 1px solid #d1d5db;
+    font-size: 12pt;
+    break-after: avoid;
+  }
+
+  .text {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}
+
+.data-date {
+  margin-top: 1.25rem;
+  padding-top: 0.4rem;
+  border-top: 1px solid #d1d5db;
+  font-size: 9pt;
+  color: #6b7280;
+  break-inside: avoid;
+}

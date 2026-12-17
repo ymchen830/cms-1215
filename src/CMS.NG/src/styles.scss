@@ -111,3 +111,38 @@ body {
     width: 100%;
   }
 }
+
+/* ---- Print: only the page content, no app shell (sidebar, topbar, toasts). ---- */
+@page {
+  margin: 15mm;
+
+  /* Page numbers in the page margin, so they never cover the printed content. */
+  @bottom-right {
+    content: counter(page) ' / ' counter(pages);
+    font-size: 9pt;
+    color: #6b7280;
+  }
+}
+
+@media print {
+  /* !important: app.scss rules are component-scoped and would otherwise win on specificity. */
+  aside.sidebar,
+  header.topbar,
+  p-toast {
+    display: none !important;
+  }
+
+  body {
+    background: #fff;
+  }
+
+  .layout,
+  .main {
+    display: block !important;
+    min-height: 0 !important;
+  }
+
+  main.content {
+    padding: 0 !important;
+  }
+}
