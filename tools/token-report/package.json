@@ -1,0 +1,13 @@
+{
+  "name": "cms-token-report",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Claude Code SessionEnd hook that reports session token usage to the CMS API",
+  "type": "commonjs",
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
