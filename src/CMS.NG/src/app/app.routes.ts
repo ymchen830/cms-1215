@@ -112,6 +112,14 @@ export const routes: Routes = [
         ),
     },
     {
+      path: 'agent-token-dashboard',
+      canActivate: [adminGuard],
+      loadComponent: () =>
+        import('./features/agent-token-dashboard/agent-token-dashboard/agent-token-dashboard').then(
+          (m) => m.AgentTokenDashboard,
+        ),
+    },
+    {
       path: 'partners',
       loadComponent: () => import('./features/partners/partner-list/partner-list').then((m) => m.PartnerList),
     },

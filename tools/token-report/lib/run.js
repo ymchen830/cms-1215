@@ -21,6 +21,8 @@ function endpoint(apiUrl) {
  * Handles one SessionEnd hook call. Never throws: every outcome, good or bad, becomes one
  * log line, because the hook must not disturb Claude Code.
  * deps: { env, fetch, projectName(cwd), log(line) }
+ * Returns the outcome: 'sent', 'no-usage', 'skipped' (missing env var or hook input) or 'failed'.
+ * The hook ignores it; backfill.js counts it.
  */
 async function run(stdinText, { env, fetch, projectName, log }) {
   let sessionId = '?';
@@ -28,14 +30,14 @@ async function run(stdinText, { env, fetch, projectName, log }) {
     const missing = REQUIRED_ENV.filter((name) => !(env[name] || '').trim());
     if (missing.length) {
       log('skipped: missing environment variable ' + missing.join(', '));
-      return;
+      return 'skipped';
     }
 
     const input = JSON.parse(stdinText);
     sessionId = input.session_id;
     if (!sessionId || !input.transcript_path || !input.cwd) {
       log('skipped: hook input lacks session_id, transcript_path or cwd');
-      return;
+      return 'skipped';
     }
 
     const report = buildReport({
@@ -46,7 +48,7 @@ async function run(stdinText, { env, fetch, projectName, log }) {
     });
     if (!report) {
       log('session ' + sessionId + ': no token usage, nothing sent');
-      return;
+      return 'no-usage';
     }
 
     const response = await fetch(endpoint(env.CMS_API_URL), {
@@ -57,14 +59,17 @@ async function run(stdinText, { env, fetch, projectName, log }) {
     });
     if (response.ok) {
       log('session ' + sessionId + ': sent ' + report.items.length + ' item(s), HTTP ' + response.status);
+      return 'sent';
     } else {
       const detail = await response.text().catch(() => '');
       log('session ' + sessionId + ': API refused the report, HTTP ' + response.status + ' ' + detail.slice(0, 500));
+      return 'failed';
     }
   } catch (err) {
     const cause = err && err.cause ? ' (' + (err.cause.code || err.cause.message) + ')' : '';
     log('session ' + sessionId + ': failed: ' + (err && err.message ? err.message : String(err)) + cause);
+    return 'failed';
   }
 }
 
-module.exports = { run, endpoint };
+module.exports = { run, endpoint, REQUIRED_ENV };

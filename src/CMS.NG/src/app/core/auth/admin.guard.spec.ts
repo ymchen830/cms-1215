@@ -83,13 +83,13 @@ describe('adminGuard', () => {
 
 describe('app routes', () => {
   const flatten = (list: Route[]): Route[] => list.flatMap((r) => [r, ...flatten(r.children ?? [])]);
-  const ADMIN_PAGES = /^(app-roles|app-users|publish-statuses|menu-editor|menu-authorization|agent-token-daily)(\/|$)/;
+  const ADMIN_PAGES = /^(app-roles|app-users|publish-statuses|menu-editor|menu-authorization|agent-token-daily|agent-token-dashboard)(\/|$)/;
   const all = flatten(routes).filter((r) => r.path && r.loadComponent);
 
   it('guards every 系統管理 Admin page with adminGuard', () => {
     const adminPages = all.filter((r) => ADMIN_PAGES.test(r.path!));
 
-    expect(adminPages.length).toBe(15);
+    expect(adminPages.length).toBe(16);
     for (const route of adminPages) {
       expect(route.canActivate).withContext(route.path!).toContain(adminGuard);
     }

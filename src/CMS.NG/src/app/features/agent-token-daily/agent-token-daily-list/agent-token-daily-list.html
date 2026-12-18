@@ -51,7 +51,12 @@
         <td>{{ row.model }}</td>
         <td class="col-number">{{ row.tokensIn | number }}</td>
         <td class="col-number">{{ row.tokensOut | number }}</td>
-        <td class="col-number">{{ row.cost === null ? '—' : (row.cost | number: '1.2-6') }}</td>
+        <td class="col-number">
+          {{ row.cost === null ? '—' : (row.cost | number: '1.2-6') }}
+          @if (row.costPartlyUnknown) {
+            <p-tag class="partly-unknown" value="部分未知" severity="warn" />
+          }
+        </td>
       </tr>
     </ng-template>
 

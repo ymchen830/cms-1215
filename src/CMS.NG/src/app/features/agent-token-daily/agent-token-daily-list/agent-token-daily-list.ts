@@ -46,7 +46,7 @@ export interface AgentTokenDailyTotals {
   tokensOut: number;
   /** Sum of the known costs; null when no row has a known cost (shown as 未知). */
   cost: number | null;
-  /** True when some, but not all, rows have an unknown cost (shown as 部分未知). */
+  /** True when part of the cost is unknown: some rows have no known cost, or a row is itself partly unknown (shown as 部分未知). */
   costPartlyUnknown: boolean;
 }
 
@@ -68,13 +68,14 @@ const toDraft = (f: AgentTokenDailyQuery): DraftFilters => ({
 
 const trimmed = (value: string | null | undefined): string | null => value?.trim() || null;
 
+/** The same cost rule as the Token dashboard: the known costs summed, null only when none is known. */
 export function sumTotals(rows: AgentTokenDaily[]): AgentTokenDailyTotals {
   const known = rows.filter((r) => r.cost !== null);
   return {
     tokensIn: rows.reduce((sum, r) => sum + r.tokensIn, 0),
     tokensOut: rows.reduce((sum, r) => sum + r.tokensOut, 0),
     cost: known.length ? known.reduce((sum, r) => sum + (r.cost ?? 0), 0) : null,
-    costPartlyUnknown: known.length > 0 && known.length < rows.length,
+    costPartlyUnknown: known.length > 0 && (known.length < rows.length || known.some((r) => r.costPartlyUnknown)),
   };
 }
 

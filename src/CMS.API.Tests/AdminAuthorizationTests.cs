@@ -63,6 +63,7 @@ public sealed class AdminAuthorizationTests : IDisposable
         { "GET", "/api/lookups/appRoles", null },
         { "GET", "/api/lookups/appUsers", null },
         { "POST", "/api/agent-token-daily/query", "{}" },
+        { "POST", "/api/agent-token-daily/summary", """{"usageDateFrom":"2026-12-01","usageDateTo":"2026-12-07"}""" },
     };
 
     /// <summary>Endpoints every signed-in user may use, whatever their roles.</summary>

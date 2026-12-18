@@ -1,0 +1,239 @@
+<div class="page-header">
+  <h1>Token 儀表板 <span class="subtitle">每日用量、趨勢與洞察</span></h1>
+</div>
+
+<form class="filter-row" (ngSubmit)="search()">
+  <p-selectbutton
+    name="preset"
+    [options]="presetOptions"
+    optionLabel="label"
+    optionValue="value"
+    [allowEmpty]="false"
+    [(ngModel)]="state.preset"
+    ariaLabelledBy="period-label"
+  />
+  <span id="period-label" class="sr-only">期間</span>
+  @if (state.preset === 'custom') {
+    <p-datepicker inputId="custom-from" name="customFrom" dateFormat="yy-mm-dd" placeholder="開始日期" appendTo="body" [(ngModel)]="customFrom" ariaLabel="開始日期" />
+    <p-datepicker inputId="custom-to" name="customTo" dateFormat="yy-mm-dd" placeholder="結束日期" appendTo="body" [(ngModel)]="customTo" ariaLabel="結束日期" />
+  }
+  <p-select
+    inputId="filter-user"
+    name="userId"
+    appendTo="body"
+    [options]="userOptions"
+    optionLabel="label"
+    optionValue="pkid"
+    [filter]="userOptions.length >= 10"
+    [showClear]="true"
+    placeholder="全部使用者"
+    ariaLabel="使用者"
+    [(ngModel)]="state.userId"
+  />
+  <input pInputText name="project" placeholder="專案關鍵字" aria-label="專案" [(ngModel)]="state.project" />
+  <input pInputText name="model" placeholder="完整模型名稱" aria-label="模型" [(ngModel)]="state.model" />
+  <p-button type="submit" icon="pi pi-search" label="搜尋" [loading]="loading()" />
+  <p-button type="button" icon="pi pi-times" label="清除" severity="secondary" (onClick)="clearFilters()" />
+</form>
+
+@if (summary(); as s) {
+  @if (!hasUsage()) {
+    <div class="card empty-state">
+      <p>這段期間沒有用量資料。可執行補報指令匯入過去的用量。</p>
+      <code>node tools/token-report/backfill.js</code>
+      <p>
+        <a href="https://github.com/ymchen830/cms-1215/blob/develop/docs/token-report-hook.md" target="_blank" rel="noopener">補報與 hook 設定說明</a>
+      </p>
+    </div>
+  }
+
+  <div class="kpi-row">
+    <div class="card kpi">
+      <div class="kpi-label">總費用 (USD)</div>
+      <div class="kpi-value">
+        @if (s.totals.cost === null) {
+          未知
+        } @else {
+          {{ s.totals.cost | number: '1.2-2' }}
+        }
+        @if (s.totals.costPartlyUnknown) {
+          <p-tag value="部分未知" severity="warn" />
+        }
+      </div>
+      <div class="kpi-compare" [pTooltip]="previousLabel()" tooltipPosition="bottom" tabindex="0">
+        @switch (costChange().kind) {
+          @case ('change') {
+            較前期 {{ changeText(costChange()) }}
+          }
+          @case ('noPrevious') {
+            前一期沒有用量
+          }
+          @case ('previousUnknown') {
+            前一期費用未知
+          }
+          @default {
+            較前期 —
+          }
+        }
+      </div>
+    </div>
+    <div class="card kpi">
+      <div class="kpi-label">總 token</div>
+      <div class="kpi-value" [title]="(s.totals.tokensIn + s.totals.tokensOut | number) ?? ''">{{ compact(s.totals.tokensIn + s.totals.tokensOut) }}</div>
+      <div class="kpi-compare" [pTooltip]="previousLabel()" tooltipPosition="bottom" tabindex="0">
+        @if (tokenChange().kind === 'change') {
+          較前期 {{ changeText(tokenChange()) }}
+        } @else if (tokenChange().kind === 'noPrevious') {
+          前一期沒有用量
+        } @else {
+          較前期 —
+        }
+      </div>
+    </div>
+    <div class="card kpi">
+      <div class="kpi-label">快取命中率</div>
+      <div class="kpi-value">{{ cacheRate() === null ? '—' : (cacheRate() | percent: '1.0-0') }}</div>
+      <div class="kpi-compare" [pTooltip]="previousLabel()" tooltipPosition="bottom" tabindex="0">
+        @if (cacheRatePoints() !== null) {
+          較前期 {{ cacheRatePoints()! > 0 ? '+' : '' }}{{ cacheRatePoints() }} 個百分點
+        } @else {
+          較前期 —
+        }
+      </div>
+    </div>
+    <div class="card kpi">
+      <div class="kpi-label">活躍天數</div>
+      <div class="kpi-value">{{ s.totals.activeDays }} / {{ dayTotal() }} 天</div>
+      <div class="kpi-compare">{{ s.totals.sessionCount | number }} 個 session</div>
+    </div>
+  </div>
+
+  <div class="card chart-card">
+    <div class="card-head">
+      <h2>每日用量（依模型）</h2>
+      <p-selectbutton
+        name="metric"
+        [options]="metricOptions"
+        optionLabel="label"
+        optionValue="value"
+        [allowEmpty]="false"
+        [ngModel]="metric()"
+        (ngModelChange)="metric.set($event)"
+        ariaLabelledBy="metric-label"
+      />
+      <span id="metric-label" class="sr-only">圖表指標</span>
+    </div>
+    @if (metric() === 'cost' && s.totals.costPartlyUnknown) {
+      <p class="note">部分費用未知：未定價模型的用量不列入費用長條。</p>
+    }
+    <div class="chart-box">
+      <p-chart type="bar" [data]="chartData()" [options]="chartOptions()" height="100%" ariaLabel="每日用量長條圖，數值見下方每日明細表" />
+    </div>
+  </div>
+
+  <div class="two-col">
+    <div class="card">
+      <div class="card-head">
+        <h2>前 5 名（依費用）</h2>
+        <p-selectbutton
+          name="groupTab"
+          [options]="groupOptions"
+          optionLabel="label"
+          optionValue="value"
+          [allowEmpty]="false"
+          [ngModel]="groupTab()"
+          (ngModelChange)="groupTab.set($event)"
+          ariaLabelledBy="group-label"
+        />
+        <span id="group-label" class="sr-only">分組</span>
+      </div>
+      <ul class="top-list">
+        @for (g of topGroups(); track g.key) {
+          <li>
+            <div class="top-label" [title]="g.key">{{ g.label }}</div>
+            <div class="top-bar-track"><div class="top-bar" [style.width.%]="g.width"></div></div>
+            <div class="top-value">
+              @if (g.cost === null) {
+                <p-tag value="未知" severity="secondary" />
+              } @else {
+                {{ g.cost | number: '1.2-2' }}
+              }
+              @if (g.costPartlyUnknown) {
+                <p-tag value="部分未知" severity="warn" />
+              }
+            </div>
+          </li>
+        } @empty {
+          <li class="muted">沒有資料</li>
+        }
+      </ul>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>洞察</h2></div>
+      <ul class="insights">
+        @for (text of insightList(); track text) {
+          <li><i class="pi pi-lightbulb" aria-hidden="true"></i>{{ text }}</li>
+        } @empty {
+          <li class="muted">沒有資料</li>
+        }
+      </ul>
+    </div>
+  </div>
+
+  <div class="table-card">
+    <p-table [value]="tableDays()" [showGridlines]="true" [stripedRows]="true" [scrollable]="true" scrollHeight="480px">
+      <ng-template #caption>每日明細（點日期查看當天細項）</ng-template>
+      <ng-template #header>
+        <tr>
+          <th scope="col" class="col-date">日期</th>
+          <th scope="col">星期</th>
+          <th scope="col" class="col-number">輸入 token</th>
+          <th scope="col" class="col-number">輸出 token</th>
+          <th scope="col" class="col-number">快取讀取</th>
+          <th scope="col" class="col-number">快取命中率</th>
+          <th scope="col" class="col-number">Session 數</th>
+          <th scope="col" class="col-number">費用 (USD)</th>
+        </tr>
+      </ng-template>
+      <ng-template #body let-day>
+        <tr class="day-row" [class.zero-day]="day.sessionCount === 0">
+          <td class="col-date">
+            <button type="button" class="link-button" (click)="openDay(day)" [attr.aria-label]="'查看 ' + day.usageDate + ' 的細項'">
+              {{ day.usageDate }}
+            </button>
+          </td>
+          <td>{{ weekday(day.usageDate) }}</td>
+          <td class="col-number">{{ day.tokensIn | number }}</td>
+          <td class="col-number">{{ day.tokensOut | number }}</td>
+          <td class="col-number">{{ day.cacheReadTokens | number }}</td>
+          <td class="col-number">{{ hitRate(day.cacheReadTokens, day.tokensIn) === null ? '—' : (hitRate(day.cacheReadTokens, day.tokensIn) | percent: '1.0-0') }}</td>
+          <td class="col-number">{{ day.sessionCount }}</td>
+          <td class="col-number">
+            {{ day.cost === null ? '未知' : (day.cost | number: '1.2-6') }}
+            @if (day.costPartlyUnknown) {
+              <p-tag value="部分未知" severity="warn" />
+            }
+          </td>
+        </tr>
+      </ng-template>
+      <ng-template #footer>
+        <tr class="totals-row">
+          <td colspan="2">合計</td>
+          <td class="col-number">{{ s.totals.tokensIn | number }}</td>
+          <td class="col-number">{{ s.totals.tokensOut | number }}</td>
+          <td class="col-number">{{ s.totals.cacheReadTokens | number }}</td>
+          <td class="col-number">{{ cacheRate() === null ? '—' : (cacheRate() | percent: '1.0-0') }}</td>
+          <td class="col-number">{{ s.totals.sessionCount }}</td>
+          <td class="col-number">
+            {{ s.totals.cost === null ? '未知' : (s.totals.cost | number: '1.2-6') }}
+            @if (s.totals.costPartlyUnknown) {
+              <p-tag value="部分未知" severity="warn" />
+            }
+          </td>
+        </tr>
+      </ng-template>
+    </p-table>
+  </div>
+} @else if (loading()) {
+  <div class="card muted">載入中…</div>
+}

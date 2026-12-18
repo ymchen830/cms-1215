@@ -8,7 +8,7 @@ import { AgentTokenDaily } from '../agent-token-daily.model';
 import { AgentTokenDailyList } from './agent-token-daily-list';
 
 describe('AgentTokenDailyList', () => {
-  const row = (cost: number | null, model = 'claude-opus-5-5'): AgentTokenDaily => ({
+  const row = (cost: number | null, model = 'claude-opus-5-5', costPartlyUnknown = false): AgentTokenDaily => ({
     userId: 'alice@example.com',
     userName: 'Alice Chen',
     usageDate: '2026-12-01',
@@ -19,6 +19,7 @@ describe('AgentTokenDailyList', () => {
     cacheWriteTokens: 0,
     cacheReadTokens: 0,
     cost,
+    costPartlyUnknown,
   });
 
   let fixture: ComponentFixture<AgentTokenDailyList>;
@@ -77,5 +78,15 @@ describe('AgentTokenDailyList', () => {
     create([row(0.5), row(0.25, 'claude-sonnet-5-5')]);
 
     expect(totalCostCell().textContent?.trim()).toBe('0.75');
+  });
+
+  it('marks a row and the total 部分未知 when a row mixes priced and unpriced sessions', () => {
+    create([row(0.5, 'claude-opus-5-5', true), row(0.25, 'claude-sonnet-5-5')]);
+
+    const firstCostCell = (fixture.nativeElement as HTMLElement).querySelector('tr.usage-row td:last-child') as HTMLElement;
+    expect(firstCostCell.textContent).toContain('0.50');
+    expect(firstCostCell.querySelector('.partly-unknown')).not.toBeNull();
+    expect(totalCostCell().textContent).toContain('0.75');
+    expect(totalCostCell().querySelector('.partly-unknown')).not.toBeNull();
   });
 });
