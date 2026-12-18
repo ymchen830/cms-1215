@@ -29,19 +29,20 @@ function repoNameFromUrl(url) {
   return last.replace(/\.git$/i, '');
 }
 
+/** The repo name of cwd's git remote (origin, or else the first remote); '' when there is none. */
+function remoteRepoName(cwd) {
+  const remotes = git(cwd, ['remote']).split(/\r?\n/).filter(Boolean);
+  const remote = remotes.includes('origin') ? 'origin' : remotes[0];
+  return remote ? repoNameFromUrl(git(cwd, ['remote', 'get-url', remote])) : '';
+}
+
 /**
  * The project a session belongs to: the repo name of cwd's git remote (origin, or else the
  * first remote), so the same project is grouped together on every machine. Falls back to the
  * cwd folder name when cwd is not in a git repo or the repo has no remote.
  */
 function projectName(cwd) {
-  const remotes = git(cwd, ['remote']).split(/\r?\n/).filter(Boolean);
-  const remote = remotes.includes('origin') ? 'origin' : remotes[0];
-  if (remote) {
-    const name = repoNameFromUrl(git(cwd, ['remote', 'get-url', remote]));
-    if (name) return name;
-  }
-  return path.basename(path.resolve(cwd));
+  return remoteRepoName(cwd) || path.basename(path.resolve(cwd));
 }
 
-module.exports = { projectName };
+module.exports = { projectName, remoteRepoName };
