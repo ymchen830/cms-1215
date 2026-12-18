@@ -89,7 +89,7 @@ describe('MenuAuthorizationPage', () => {
     await refresh();
   };
 
-  const open = async () => {
+  const open = async (items = ITEMS) => {
     fixture = TestBed.createComponent(MenuAuthorizationPage);
     fixture.detectChanges();
     http.expectOne(`${API}/lookups/appRoles`).flush([
@@ -98,7 +98,7 @@ describe('MenuAuthorizationPage', () => {
       { roleId: 'User', roleName: 'User' },
     ]);
     http.expectOne(`${API}/menuGroups`).flush(GROUPS);
-    http.expectOne(`${API}/menuItems`).flush(ITEMS);
+    http.expectOne(`${API}/menuItems`).flush(items);
     await refresh();
   };
   const openUser = async () => {
@@ -166,19 +166,64 @@ describe('MenuAuthorizationPage', () => {
     expect(auditBadgeTarget(fixture)).toEqual({ tableName: 'AppRole', pkid: 2 });
   });
 
-  it('marks inactive groups and items, items no role has, and Admin-only pages, all still selectable', async () => {
+  it('marks inactive groups and items, items no role has, and Admin-only pages; the first two stay selectable', async () => {
     await openUser();
 
     expect(notes('封存 Archive')).toEqual(['已停用']);
     expect(notes('講座 Seminar')).toEqual(['已停用', '尚未授權']);
-    expect(notes('角色 AppRole')).toEqual(['此頁僅限 Admin 使用']);
+    expect(notes('角色 AppRole')).toEqual(['此頁僅限 Admin 使用，不可授權']);
     expect(notes('課程 Course')).toEqual([]);
 
-    for (const label of ['封存 Archive', '講座 Seminar', '角色 AppRole']) {
+    for (const label of ['封存 Archive', '講座 Seminar']) {
       const before = input(label).checked;
       await toggle(label);
       expect(input(label).checked).withContext(label).toBe(!before);
     }
+  });
+
+  it('cannot grant an Admin-only page to another role', async () => {
+    await openUser();
+
+    expect(input('角色 AppRole').disabled).toBeTrue();
+    input('角色 AppRole').click();
+    await refresh();
+    expect(input('角色 AppRole').checked).toBeFalse();
+    expect(saveButton().disabled).toBeTrue();
+  });
+
+  it('a group leaves out its Admin-only pages', async () => {
+    await openUser();
+
+    await toggle('系統管理 Admin');
+    expect(tree().slice(3, 6)).toEqual(['[x] 系統管理 Admin', '[ ] 角色 AppRole', '[x] 講座 Seminar']);
+
+    await toggle('系統管理 Admin');
+    expect(tree().slice(3, 6)).toEqual(['[ ] 系統管理 Admin', '[ ] 角色 AppRole', '[ ] 講座 Seminar']);
+  });
+
+  it('disables a group that has only Admin-only pages', async () => {
+    // 講座 links to an Admin-only page too, so 系統管理 has nothing to grant.
+    await open(ITEMS.map((i) => (i.pkid === 21 ? { ...i, route: '/app-roles' } : i)));
+    await pick('Editor (R&D/編輯)');
+    await answer(authorizationRequest('R&D/編輯'), EDITOR);
+
+    expect(input('系統管理 Admin').disabled).toBeTrue();
+  });
+
+  it('an Admin-only page granted before can still be cleared, but not checked again', async () => {
+    await open();
+    await pick('User (User)');
+    await answer(authorizationRequest('User'), { ...USER, menuItemPkids: [10, 20, 30] });
+
+    expect(input('角色 AppRole').checked).toBeTrue();
+    expect(input('角色 AppRole').disabled).toBeFalse();
+
+    await toggle('角色 AppRole');
+    expect(input('角色 AppRole').checked).toBeFalse();
+    expect(input('角色 AppRole').disabled).toBeTrue();
+
+    const request = await save();
+    expect([...request.request.body.menuItemPkids].sort()).toEqual([10, 30]);
   });
 
   it('shows everything checked and read-only for Admin', async () => {
@@ -253,7 +298,7 @@ describe('MenuAuthorizationPage', () => {
     const request = await save();
 
     expect(request.request.body.roleId).toBe('User');
-    expect([...request.request.body.menuItemPkids].sort()).toEqual([20, 21, 30]);
+    expect([...request.request.body.menuItemPkids].sort()).toEqual([21, 30]); // 20 is Admin-only
   });
 
   it('after saving: refreshes the sidebar, the history and the 尚未授權 marks', async () => {
