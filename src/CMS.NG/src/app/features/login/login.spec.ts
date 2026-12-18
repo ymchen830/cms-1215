@@ -113,6 +113,22 @@ describe('Login', () => {
     expect(router.navigateByUrl).not.toHaveBeenCalled();
   });
 
+  it('shows 嘗試次數過多，請稍後再試 on 429 and stores nothing', async () => {
+    await create();
+
+    fillAndSubmit('alice@example.com', 'wrong');
+    http
+      .expectOne(LOGIN_URL)
+      .flush({ message: 'Too many failed attempts. Try again later.' }, { status: 429, statusText: 'Too Many Requests' });
+    fixture.detectChanges();
+
+    expect(el().textContent).toContain('嘗試次數過多，請稍後再試');
+    expect(el().textContent).not.toContain('Too many failed attempts');
+    expect(fixture.componentInstance.form.controls.password.value).toBe('');
+    expect(sessionStorage.getItem(AUTH_STORAGE_KEY)).toBeNull();
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+  });
+
   // ---------- Step 2: the default password must be changed first ----------
 
   const USER_ID = 'alice@example.com';
@@ -247,6 +263,7 @@ describe('Login', () => {
 
   for (const [status, message] of [
     [0, '無法連線到伺服器'],
+    [429, '嘗試次數過多，請稍後再試'],
     [500, '變更密碼失敗，請稍後再試'],
   ] as const) {
     it(`on status ${status} stays on step 2 and shows ${message}`, async () => {

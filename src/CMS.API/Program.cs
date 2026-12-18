@@ -76,6 +76,10 @@ builder.Services.AddScoped<IMenuItemRepository, MenuItemRepository>();
 builder.Services.AddScoped<IAppRoleMenuItemRepository, AppRoleMenuItemRepository>();
 builder.Services.AddScoped<IAuthRepository, AuthRepository>();
 builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
+
+// Failed sign-in attempts per UserId and per client IP; one instance, so the counts outlive each request.
+builder.Services.Configure<LoginThrottleOptions>(builder.Configuration.GetSection(LoginThrottleOptions.SectionName));
+builder.Services.AddSingleton<ILoginThrottle, LoginThrottle>();
 builder.Services.AddScoped<IAgentTokenSessionRepository, AgentTokenSessionRepository>();
 builder.Services.AddScoped<IAgentTokenDailyRepository, AgentTokenDailyRepository>();
 
