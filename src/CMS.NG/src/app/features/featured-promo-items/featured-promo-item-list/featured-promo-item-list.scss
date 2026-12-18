@@ -15,6 +15,7 @@
 
 .week-nav {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
@@ -29,7 +30,12 @@
 
 .go-to-label {
   margin-left: 1rem;
+  white-space: nowrap;
   color: var(--app-text-muted);
+}
+
+:host ::ng-deep .this-week-btn .p-button-label {
+  white-space: nowrap;
 }
 
 :host ::ng-deep .go-to-date {
