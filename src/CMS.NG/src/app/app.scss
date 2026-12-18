@@ -181,3 +181,42 @@
   min-width: 0;
   padding: 1.25rem 1.5rem;
 }
+
+.topbar > * {
+  white-space: nowrap;
+}
+
+/* Phone widths: show the sidebar as an icon rail (labels stay in each link's title)
+   so the 215px menu doesn't squeeze the page. */
+@media (max-width: 767.98px) {
+  .sidebar {
+    flex-basis: 56px;
+    width: 56px;
+  }
+
+  .brand {
+    justify-content: center;
+  }
+
+  .brand-name,
+  .collapse-btn,
+  .nav-label,
+  .nav-group-header .chevron,
+  .nav-loading,
+  .nav-error span {
+    display: none;
+  }
+
+  .nav-item {
+    padding-left: 0.9rem;
+  }
+
+  .topbar {
+    gap: 0.25rem;
+    padding: 0 0.75rem;
+  }
+
+  .content {
+    padding: 0.75rem;
+  }
+}
