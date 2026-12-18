@@ -15,9 +15,11 @@ namespace CMS.API.Controllers;
 public class AuthController(
     IAuthRepository repository,
     IJwtTokenService tokenService,
-    IDefaultPasswordProvider defaultPasswordProvider) : ControllerBase
+    IDefaultPasswordProvider defaultPasswordProvider,
+    ILoginThrottle throttle) : ControllerBase
 {
     private const string InvalidCredentials = "Invalid credentials.";
+    private const string TooManyAttempts = "Too many failed attempts. Try again later.";
     private const int UserNameMaxLength = 200;
 
     /// <summary>
@@ -25,14 +27,21 @@ public class AuthController(
     /// returns the user profile with a 24-hour JWT access token. Any failed check gives the same 401.
     /// If the stored hash is the current system default password, no token is issued: the response is
     /// <c>{ userId, userName, mustChangePassword: true }</c> and the user must set a new password first.
+    /// Too many failed attempts for the UserId or from the client give 429 with Retry-After (see <see cref="ILoginThrottle"/>).
     /// </summary>
     [HttpPost("login")]
     [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<LoginResponse>> Login([FromBody] LoginRequest request)
     {
+        if (Throttled(request.UserId) is { } tooMany)
+        {
+            return tooMany;
+        }
+
         var credential = await VerifyCredentialAsync(request.UserId, request.Password);
         if (credential is null)
         {
@@ -158,15 +167,22 @@ public class AuthController(
     /// First password change for a user who still has the system default password (anonymous: such a user
     /// gets no token from login). On success stores SHA-256(new password) and PasswordUpdatedTime = now,
     /// records the user themselves as the row-audit operator, and returns the login result with a token.
+    /// Shares login's failed-attempt limits (429 with Retry-After), so it is no way around them.
     /// </summary>
     [HttpPost("change-default-password")]
     [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<ActionResult<LoginResponse>> ChangeDefaultPassword([FromBody] ChangeDefaultPasswordRequest request)
     {
+        if (Throttled(request.UserId) is { } tooMany)
+        {
+            return tooMany;
+        }
+
         // Same checks as login, and only for a user still on the default password: this endpoint must not
         // become a way to change any password without signing in.
         var credential = await VerifyCredentialAsync(request.UserId, request.CurrentPassword);
@@ -178,6 +194,8 @@ public class AuthController(
         var defaultHash = await DefaultPasswordHashAsync();
         if (!HashMatches(credential.PasswordHash, defaultHash))
         {
+            // The password is right but no longer the default: refused like any wrong one, so counted like one.
+            throttle.RecordFailure(request.UserId, ClientIp());
             return Unauthorized(new { message = InvalidCredentials });
         }
 
@@ -214,8 +232,29 @@ public class AuthController(
             && password.Length > 0
             && HashMatches(credential.PasswordHash, suppliedHash);
 
-        return ok ? credential : null;
+        if (ok)
+        {
+            throttle.RecordSuccess(userId);
+            return credential;
+        }
+
+        throttle.RecordFailure(userId, ClientIp());
+        return null;
     }
+
+    /// <summary>429 with Retry-After (seconds) while the UserId or this client is locked; otherwise null.</summary>
+    private ObjectResult? Throttled(string? userId)
+    {
+        if (throttle.RetryAfter(userId, ClientIp()) is not { } retryAfter)
+        {
+            return null;
+        }
+
+        Response.Headers.RetryAfter = ((int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return StatusCode(StatusCodes.Status429TooManyRequests, new { message = TooManyAttempts });
+    }
+
+    private string? ClientIp() => HttpContext.Connection.RemoteIpAddress?.ToString();
 
     /// <summary>
     /// SHA-256 of the current system default password. Read at runtime: a misconfigured default is a 500,

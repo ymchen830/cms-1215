@@ -19,6 +19,9 @@ import { PASSWORD_COMPLEXITY_MESSAGE, PASSWORD_ERROR_MESSAGES } from '../../core
 
 type LoginStep = 'login' | 'changePassword';
 
+/** 429 from login / change-default-password: too many failed attempts for this account or this computer. */
+const TOO_MANY_ATTEMPTS_MESSAGE = '嘗試次數過多，請稍後再試';
+
 /**
  * 登入. Step 1 asks for 帳號 / 密碼. When the API answers mustChangePassword (the user still has the system
  * default password), nothing is stored and step 2 首次登入請變更密碼 asks for a new password.
@@ -95,7 +98,13 @@ export class Login implements OnInit {
         this.submitting.set(false);
         this.form.controls.password.reset();
         this.errorMessage.set(
-          err.status === 401 ? '帳號或密碼錯誤' : err.status === 0 ? '無法連線到伺服器' : '登入失敗，請稍後再試',
+          err.status === 401
+            ? '帳號或密碼錯誤'
+            : err.status === 429
+              ? TOO_MANY_ATTEMPTS_MESSAGE
+              : err.status === 0
+                ? '無法連線到伺服器'
+                : '登入失敗，請稍後再試',
         );
       },
     });
@@ -128,7 +137,11 @@ export class Login implements OnInit {
         // Only the Chinese text for a known 400 code: the API's own message also carries English.
         this.errorMessage.set(
           (err.status === 400 && PASSWORD_ERROR_MESSAGES[err.error?.code]) ||
-            (err.status === 0 ? '無法連線到伺服器' : '變更密碼失敗，請稍後再試'),
+            (err.status === 429
+              ? TOO_MANY_ATTEMPTS_MESSAGE
+              : err.status === 0
+                ? '無法連線到伺服器'
+                : '變更密碼失敗，請稍後再試'),
         );
       },
     });
