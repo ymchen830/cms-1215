@@ -61,7 +61,7 @@
               [binary]="true"
               [ngModel]="group.checked"
               [indeterminate]="group.partlyChecked"
-              [disabled]="locked"
+              [disabled]="locked || !group.grantable"
               (onChange)="toggleGroup(group)"
             />
             <label [for]="'menu-group-' + group.pkid"><i [class]="group.icon" aria-hidden="true"></i> {{ menuLabel(group) }}</label>
@@ -74,13 +74,13 @@
                   [inputId]="'menu-item-' + item.pkid"
                   [binary]="true"
                   [ngModel]="item.checked"
-                  [disabled]="locked"
-                  (onChange)="toggleItem(item.pkid)"
+                  [disabled]="locked || !item.grantable"
+                  (onChange)="toggleItem(item)"
                 />
                 <label [for]="'menu-item-' + item.pkid"><i [class]="item.icon" aria-hidden="true"></i> {{ menuLabel(item) }}</label>
                 <app-menu-tags [entry]="item" />
                 @if (item.adminOnly) {
-                  <span class="admin-only"><i class="pi pi-lock" aria-hidden="true"></i> 此頁僅限 Admin 使用</span>
+                  <span class="admin-only"><i class="pi pi-lock" aria-hidden="true"></i> 此頁僅限 Admin 使用，不可授權</span>
                 }
               </li>
             }

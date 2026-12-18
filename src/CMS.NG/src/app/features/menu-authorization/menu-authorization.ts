@@ -26,6 +26,8 @@ import { MenuAuthorizationService } from './menu-authorization.service';
 /**
  * 選單授權: choose a role, check the menu items it sees, save them all at once.
  * Only items are authorized; a group's checkbox just checks or clears the items in it.
+ * An Admin-only page (behind adminGuard) cannot be granted to another role: the role could not open it.
+ * One granted before can still be cleared.
  */
 @Component({
   selector: 'app-menu-authorization',
@@ -78,13 +80,22 @@ export class MenuAuthorizationPage implements OnInit {
     return menuTree(this.groups(), this.items())
       .filter((node) => node.items.length > 0)
       .map((node) => {
-        const items = node.items.map((item) => ({
-          ...item,
-          checked: seesAllItems || checked.has(item.pkid),
-          adminOnly: !seesAllItems && !!this.pages.get(item.route)?.adminOnly,
-        }));
-        const count = items.filter((item) => item.checked).length;
-        return { ...node.group, items, checked: count === items.length, partlyChecked: count > 0 && count < items.length };
+        const items = node.items.map((item) => {
+          const itemChecked = seesAllItems || checked.has(item.pkid);
+          const adminOnly = !seesAllItems && !!this.pages.get(item.route)?.adminOnly;
+          // Only clearing is left for an Admin-only page.
+          return { ...item, checked: itemChecked, adminOnly, grantable: !adminOnly || itemChecked };
+        });
+        // The group's mark counts only what can be checked, so a group whose Admin-only pages stay clear is "all".
+        const grantable = items.filter((item) => item.grantable);
+        const count = grantable.filter((item) => item.checked).length;
+        return {
+          ...node.group,
+          items,
+          grantable: grantable.length > 0,
+          checked: grantable.length > 0 && count === grantable.length,
+          partlyChecked: count > 0 && count < grantable.length,
+        };
       });
   });
 
@@ -128,13 +139,17 @@ export class MenuAuthorizationPage implements OnInit {
     });
   }
 
-  toggleItem(pkid: number): void {
-    this.setChecked([pkid], !this.checked().has(pkid));
+  toggleItem(item: { pkid: number; checked: boolean; grantable: boolean }): void {
+    if (item.grantable) {
+      this.setChecked([item.pkid], !item.checked);
+    }
   }
 
-  toggleGroup(group: { checked: boolean; items: { pkid: number }[] }): void {
+  /** Checks the group's items, leaving its Admin-only pages out, or clears them all. */
+  toggleGroup(group: { checked: boolean; items: { pkid: number; adminOnly: boolean }[] }): void {
+    const items = group.checked ? group.items : group.items.filter((item) => !item.adminOnly);
     this.setChecked(
-      group.items.map((item) => item.pkid),
+      items.map((item) => item.pkid),
       !group.checked,
     );
   }
