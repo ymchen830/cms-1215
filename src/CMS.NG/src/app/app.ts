@@ -19,7 +19,10 @@ export class App {
 
   protected readonly title = 'CMS';
   protected readonly menuLabel = menuLabel;
-  protected readonly sidebarCollapsed = signal(false);
+  /** Starts collapsed on phone-width screens so the 215px sidebar doesn't squeeze the page. */
+  protected readonly sidebarCollapsed = signal(
+    typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 767.98px)').matches,
+  );
 
   /** pkids of the menu groups the user has collapsed; kept when the menu is reloaded. */
   protected readonly collapsedGroups = signal<ReadonlySet<number>>(new Set());

@@ -181,3 +181,18 @@
   min-width: 0;
   padding: 1.25rem 1.5rem;
 }
+
+.topbar > * {
+  white-space: nowrap;
+}
+
+@media (max-width: 767.98px) {
+  .topbar {
+    gap: 0.25rem;
+    padding: 0 0.75rem;
+  }
+
+  .content {
+    padding: 0.75rem;
+  }
+}
