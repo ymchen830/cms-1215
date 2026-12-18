@@ -42,7 +42,9 @@ IF COL_LENGTH(N'dbo.AgentTokenSession', N'CacheWrite1hTokens') IS NULL
 GO
 /*
   One row per user, Taipei date, project and model: the sessions summed (POST /api/agent-token-daily/query).
-  Cost is NULL when any summed row's Cost is NULL: an unknown price is not counted as 0.
+  Cost rule, the same as the Token dashboard (AgentTokenSummaryMath.Cost): Cost sums the known costs and is NULL only when
+  every summed row is unpriced (an unknown price is never counted as 0); CostPartlyUnknown is 1 when some, but not all,
+  summed rows are unpriced.
 */
 CREATE OR ALTER VIEW [dbo].[vw_AgentTokenDaily]
 AS
@@ -54,7 +56,8 @@ SELECT [UserId],
        SUM([TokensOut]) AS [TokensOut],
        SUM([CacheWriteTokens]) AS [CacheWriteTokens],
        SUM([CacheReadTokens]) AS [CacheReadTokens],
-       CASE WHEN COUNT(*) = COUNT([Cost]) THEN SUM([Cost]) END AS [Cost]
+       SUM([Cost]) AS [Cost],
+       CAST(CASE WHEN COUNT([Cost]) > 0 AND COUNT([Cost]) < COUNT(*) THEN 1 ELSE 0 END AS bit) AS [CostPartlyUnknown]
 FROM [dbo].[AgentTokenSession]
 GROUP BY [UserId], [UsageDate], [Project], [Model]
 GO

@@ -12,8 +12,10 @@ export interface AgentTokenDaily {
   tokensOut: number;
   cacheWriteTokens: number;
   cacheReadTokens: number;
-  /** USD; null when the price of any summed session row is unknown (shown as —, never as 0). */
+  /** USD: the sum of the known costs; null only when every summed session row is unpriced (shown as —, never as 0). */
   cost: number | null;
+  /** True when some, but not all, summed session rows are unpriced: cost covers only the priced ones (shown as 部分未知). */
+  costPartlyUnknown: boolean;
 }
 
 /** Search DTO. */

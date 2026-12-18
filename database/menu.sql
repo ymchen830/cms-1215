@@ -70,6 +70,7 @@ BEGIN
 		(@Admin,  N'Menu Editor',        N'選單編輯', '/menu-editor',          'pi pi-list',           4),
 		(@Admin,  N'Menu Authorization', N'選單授權', '/menu-authorization',   'pi pi-lock',           5),
 		(@Admin,  N'Agent Token Usage',  N'Agent Token 用量', '/agent-token-daily', 'pi pi-chart-bar', 6),
+		(@Admin,  N'Token Dashboard',    N'Token 儀表板', '/agent-token-dashboard', 'pi pi-chart-line', 7),
 		(@Course, N'Partner',            N'合作廠商', '/partners',             'pi pi-building',       1),
 		(@Course, N'CourseGroup',        N'課程群組', '/course-groups',        'pi pi-sitemap',        2),
 		(@Course, N'Course',             N'課程',     '/courses',              'pi pi-graduation-cap', 3)
@@ -96,6 +97,18 @@ IF NOT EXISTS (SELECT 1 FROM [dbo].[MenuItem] WHERE [Route] = '/agent-token-dail
 BEGIN
 	INSERT INTO [dbo].[MenuItem] ([MenuGroupPkid], [LabelEn], [LabelZh], [Route], [Icon], [SortOrder])
 	SELECT TOP (1) g.[pkid], N'Agent Token Usage', N'Agent Token 用量', '/agent-token-daily', 'pi pi-chart-bar',
+	       ISNULL((SELECT MAX(i.[SortOrder]) FROM [dbo].[MenuItem] i WHERE i.[MenuGroupPkid] = g.[pkid]), 0) + 1
+	FROM [dbo].[MenuGroup] g
+	WHERE g.[LabelEn] = N'Admin'
+	ORDER BY g.[pkid]
+END
+GO
+
+IF NOT EXISTS (SELECT 1 FROM [dbo].[MenuItem] WHERE [Route] = '/agent-token-dashboard')
+	AND EXISTS (SELECT 1 FROM [dbo].[MenuGroup] WHERE [LabelEn] = N'Admin')
+BEGIN
+	INSERT INTO [dbo].[MenuItem] ([MenuGroupPkid], [LabelEn], [LabelZh], [Route], [Icon], [SortOrder])
+	SELECT TOP (1) g.[pkid], N'Token Dashboard', N'Token 儀表板', '/agent-token-dashboard', 'pi pi-chart-line',
 	       ISNULL((SELECT MAX(i.[SortOrder]) FROM [dbo].[MenuItem] i WHERE i.[MenuGroupPkid] = g.[pkid]), 0) + 1
 	FROM [dbo].[MenuGroup] g
 	WHERE g.[LabelEn] = N'Admin'

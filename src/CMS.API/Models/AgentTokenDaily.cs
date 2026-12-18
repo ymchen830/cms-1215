@@ -21,6 +21,9 @@ public class AgentTokenDaily
     public long CacheWriteTokens { get; set; }
     public long CacheReadTokens { get; set; }
 
-    /// <summary>USD; null when the cost of any of the summed rows is unknown.</summary>
+    /// <summary>USD: the sum of the known costs; null only when every summed row is unpriced.</summary>
     public decimal? Cost { get; set; }
+
+    /// <summary>True when some, but not all, of the summed rows are unpriced: Cost then covers only the priced ones.</summary>
+    public bool CostPartlyUnknown { get; set; }
 }

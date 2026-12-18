@@ -194,4 +194,18 @@ public sealed class AgentTokenDailyEndpointTests : IDisposable
         var json = await response.Content.ReadAsStringAsync();
         Assert.Contains("\"cost\":null", json);
     }
+
+    [Fact]
+    public async Task Query_ReturnsCostPartlyUnknown_ForRowsMixingPricedAndUnpricedSessions()
+    {
+        var mixed = Row(Alice, "2026-12-01", "cms-1215", "claude-opus-5-5", cost: 0.5m);
+        mixed.CostPartlyUnknown = true;
+        Rows.AddRange([mixed, Row(Bob, "2026-12-01", "cms-1215", "claude-opus-5-5")]);
+
+        var response = await _client.PostAsJsonAsync(Url, new { });
+
+        var json = await response.Content.ReadAsStringAsync();
+        Assert.Contains("\"costPartlyUnknown\":true", json);
+        Assert.Contains("\"costPartlyUnknown\":false", json);
+    }
 }
